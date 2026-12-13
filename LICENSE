@@ -1,0 +1,21 @@
+PlannerCrate Free: License
+
+Copyright (c) 2026 proofgauge. All rights reserved.
+
+You may:
+  - use the free version of PlannerCrate (index.html in this repository and at
+    https://proofgauge.github.io/plannercrate/) at no cost, to try it and to check link quality;
+  - download it and open it on your own computers;
+  - link to this repository or the website.
+
+You may not:
+  - sell, rent or redistribute PlannerCrate, modified or unmodified, or host copies of it;
+  - remove or work around the edition limits of the free version;
+  - use its code or built-in content to make a competing product.
+
+The commercial license for planners you sell comes with PlannerCrate Standard and Studio.
+
+The embedded fonts DM Serif Display and Poppins are licensed separately under the SIL Open Font
+License 1.1; their full text is included inside index.html ("Font licenses" in the page footer).
+
+The software is provided "as is", without warranty of any kind. See the Disclaimer in README.md.
