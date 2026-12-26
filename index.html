@@ -77,6 +77,12 @@ select:disabled{opacity:.55}
 .tip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--soft);color:var(--accent);font:600 11px Poppins,sans-serif;cursor:help;position:relative;vertical-align:middle}
 .tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:50%;top:26px;transform:translateX(-50%);width:240px;background:var(--ink);color:#fff;font:400 12.5px/1.45 Poppins,sans-serif;padding:10px 12px;border-radius:10px;z-index:30;text-transform:none;letter-spacing:0;box-shadow:var(--shadow)}
 .stage{padding:18px}
+.date-jump{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;font-size:13px}
+.date-jump[hidden]{display:none}
+.date-jump input{font:inherit;max-width:100%;min-height:38px;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:5px 10px}
+.title-help{font-size:12px;color:var(--muted)}
+.title-help.invalid{color:#a12321}
+#fTitle[aria-invalid=true]{border-color:#a12321}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .jumps{display:flex;gap:6px;flex-wrap:wrap}
 .jump{min-height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font:500 12.5px Poppins,sans-serif;color:var(--ink);cursor:pointer}
@@ -188,7 +194,8 @@ select:disabled{opacity:.55}
         <label>Niche pack <span class="tip" tabindex="0" data-tip="A ready-made set of tracker pages for one type of buyer, such as budget planners or students.">?</span><select id="fNiche"></select></label>
         <div class="checks"><label class="check"><input type="checkbox" id="fDaily"> Daily pages</label><label class="check"><input type="checkbox" id="fHolidays"> US holidays</label></div>
         <label>Notes pages<select id="fNotes"><option>3</option><option>6</option><option>12</option><option>24</option></select></label>
-        <label>Cover title<input id="fTitle" type="text" maxlength="40" placeholder="e.g. Planner, Budget Planner"></label>
+        <label>Cover title<input id="fTitle" aria-describedby="titleHelp" type="text" maxlength="40" placeholder="e.g. Planner, Budget Planner"></label>
+        <span class="title-help" id="titleHelp">Use Latin letters supported by the PDF fonts.</span>
         <label class="paid-field">Shop name <span class="tip" tabindex="0" data-tip="Shown small on the cover and in the header line, e.g. your Etsy shop name.">?</span><input id="fShop" type="text" maxlength="40" placeholder="Your shop name"></label>
         <label class="studio-field">Buyer name (personalized cover) <span class="tip" tabindex="0" data-tip="For custom orders: prints 'Made for …' on the cover.">?</span><input id="fBuyer" type="text" maxlength="40" placeholder="e.g. Emma"></label>
         <p class="locked free-only">Full year, all 6 device sizes, 5 palettes, undated &amp; academic calendars and the commercial license come with <a href="#pricing">Standard</a>.</p>
@@ -199,6 +206,11 @@ select:disabled{opacity:.55}
         <div class="jumps" id="jumps"></div>
         <label class="check small"><input type="checkbox" id="showHits"> Show tap areas</label>
       </div>
+      <form id="dateJump" class="date-jump" hidden>
+        <label for="jumpDate">Find date</label>
+        <input type="date" id="jumpDate" required>
+        <button type="submit" class="jump" id="jumpToDate">Open day</button>
+      </form>
       <div class="stage-device" id="stageDevice"><div id="preview" class="preview" aria-live="polite"></div></div>
       <div class="pager"><button id="prevPage" class="icon-btn" type="button" aria-label="Previous page">‹</button><span id="pageInfo" tabindex="-1" aria-live="polite">Page 1</span><button id="nextPage" class="icon-btn" type="button" aria-label="Next page">›</button><span class="tap-hint">Tip: tap tabs, dates and arrows in the preview — they work like the PDF.</span></div>
       <div class="download">
@@ -598,7 +610,7 @@ class PDFFont {
   /** Exact advance width of a string in points at the given size (from the font's hmtx table). */
   widthOf(str, size) { let w = 0; for (const c of this.codes(str)) w += this.widths[c]; return (w * size) / 1000; }
   /** Characters that cannot be shown with this font's WinAnsi encoding. */
-  unsupported(str) { const bad = []; for (const ch of String(str)) { const cp = ch.codePointAt(0); if (winAnsiCode(cp) === 63 && ch !== '?') bad.push(ch); } return bad; }
+  unsupported(str) { const bad = []; for (const ch of String(str)) { const cp = ch.codePointAt(0); if ((winAnsiCode(cp) === 63 && ch !== '?') || !this.ttf.glyphOf(cp)) bad.push(ch); } return bad; }
   capHeightAt(size) { return (this.capHeight * size) / 1000; }
 }
 
@@ -1285,9 +1297,19 @@ function frame(page, ctx, active) {
   // brand line (left of the pills)
   const room = px - g.x0 - 12 * u;
   if (room > 60 && ctx.brand) {
-    const bs = k.fit(ctx.brand.toUpperCase(), 'medium', k.fs(8.2), room, 6);
+    // The running header has a fixed gap before the navigation pills.
+    // Include letter spacing in the fit and shorten only this repeated label.
+    const width = room - 8 * u;
+    let text = ctx.brand.toUpperCase();
+    const measure = (s, size) => k.width(s, 'medium', size, size * 0.16);
+    const bs = Math.max(6, Math.min(k.fs(8.2), width / measure(text, 1)));
+    if (measure(text, bs) > width + 0.001) {
+      const letters = Array.from(text);
+      while (letters.length && measure(letters.join('') + '…', bs) > width) letters.pop();
+      text = letters.join('').trimEnd() + '…';
+    }
     page.circle(g.x0 + 3.2 * u, py + g.navH / 2, 3.2 * u, { fill: pal.accent2 });
-    k.label(ctx.brand, g.x0 + 12 * u, py + g.navH / 2 + bs * 0.36, { size: bs, color: pal.muted });
+    k.label(text, g.x0 + 12 * u, py + g.navH / 2 + bs * 0.36, { size: bs, color: pal.muted });
   }
   return k;
 }
@@ -1359,6 +1381,28 @@ const { wrapText } = require('../pdf-engine.js');
 const fmtShort = (d) => MON3[d.m].charAt(0) + MON3[d.m].slice(1).toLowerCase() + ' ' + d.d;
 
 // ---------------------------------------------------------------- cover
+// Keep a short title on one line. If it would shrink below 14 pt,
+// select the most balanced two-line break and keep the full title.
+function coverLines(font, title, size, width) {
+  const usable = width * 0.98;
+  const fit = text => usable / Math.max(0.001, font.widthOf(text, 1));
+  if (fit(title) >= 14) return { lines: [title], size: Math.min(size, fit(title)) };
+  const chars = Array.from(title);
+  let best = { lines: [title], size: fit(title) };
+  for (const wordsOnly of [true, false]) {
+    for (let i = 1; i < chars.length; i++) {
+      if (wordsOnly && chars[i] !== ' ') continue;
+      const a = chars.slice(0, i).join('').trim(), b = chars.slice(i).join('').trim();
+      if (!a || !b) continue;
+      const available = Math.min(fit(a), fit(b));
+      if (available > best.size) best = { lines: [a, b], size: available };
+    }
+    if (best.size >= 14) break;
+  }
+  best.size = Math.min(size / 2, best.size);
+  return best;
+}
+
 function cover(page, ctx) {
   const { g, pal, s } = ctx; const u = g.u;
   const k = frame(page, ctx, { nav: null });
@@ -1380,15 +1424,17 @@ function cover(page, ctx) {
   y += big * 0.95;
   page.text(yearStr, tx, y, { font: 'serif', size: big, color: pal.ink, align: al });
   const title = s.dated ? (s.title || ctx.niche.cover) : 'Undated ' + ((s.title || ctx.niche.cover).split(' ').slice(1).join(' ') || 'Planner').toLowerCase();
-  const ts = k.fit(title, 'serifIt', k.fs(40), txt.w, 14);
-  y += ts * 1.25;
-  page.text(title, tx, y, { font: 'serifIt', size: ts, color: pal.accent, align: al });
+  const layout = coverLines(page.doc.font('serifIt'), title, k.fs(40), txt.w);
+  for (const line of layout.lines) {
+    y += layout.size * 1.25;
+    page.text(line, tx, y, { font: 'serifIt', size: layout.size, color: pal.accent, align: al });
+  }
   y += 26 * u;
   const rw = Math.min(txt.w, 220 * u);
   k.rule(center ? tx - rw / 2 : tx, y, center ? tx + rw / 2 : tx + rw, { color: pal.accent2, width: 1.2 });
   y += 26 * u;
-  const feat = (s.dated ? ctx.cal.months.length + ' months · ' + ctx.cal.weeks.length + ' weeks' + (s.daily ? ' · ' + ctx.cal.days.length + ' days' : '') : '12 months · undated') + ' · hyperlinked';
-  const fz = k.fit(feat.toUpperCase(), 'medium', k.fs(8.6), txt.w, 6);
+  const feat = (s.dated ? ctx.cal.months.length + (ctx.cal.months.length === 1 ? ' month · ' : ' months · ') + ctx.cal.weeks.length + ' weeks' + (s.daily ? ' · ' + ctx.cal.days.length + ' days' : '') : '12 months · undated') + ' · hyperlinked';
+  const fz = Math.min(k.fs(8.6), txt.w / k.width(feat.toUpperCase(), 'medium', 1, 0.18));
   k.label(feat, tx, y, { size: fz, align: al, tracking: fz * 0.18 });
   y += 40 * u;
   const owner = s.buyerName ? 'Made for ' + s.buyerName : 'This planner belongs to';
@@ -2061,6 +2107,7 @@ function buildPlanner(input, fonts, opts) {
   opts = opts || {};
   const edition = opts.edition || 'standard';
   const s = normalize(input, edition);
+  s.title = s.title.normalize('NFC').trim().replace(/\s+/g, ' ');
   const pal = PALETTES[s.palette], dev = DEVICES[s.device], niche = NICHES[s.niche];
   const calOpts = { dated: s.dated, startYear: s.startYear, startMonth: s.startMonth, weekStart: s.weekStart, holidays: s.holidays, daily: s.daily };
   const cal = buildCalendar(Object.assign({}, calOpts, { months: s.months }));
@@ -2070,6 +2117,21 @@ function buildPlanner(input, fonts, opts) {
   const titleText = (s.title || niche.cover);
   const doc = new PDFDocument({ title: label + ' ' + titleText + ' — Hyperlinked Digital Planner', author: s.shopName || '', subject: niche.name + ' · ' + pal.name + ' · ' + dev.name, keywords: 'digital planner, hyperlinked, GoodNotes, Notability', creationDate: 'D:20260101000000Z', pageMode: 'UseOutlines' });
   for (const n of FONT_NAMES) { if (!fonts[n]) throw new Error('missing font ' + n); doc.addFont(n, fonts[n]); }
+  // Cover text appears twice, including the uppercase header. Check the
+  // actual embedded faces as well as the PDF encoding before drawing.
+  const unsupported = new Set([
+    ...doc.font('serifIt').unsupported(s.title),
+    ...doc.font('medium').unsupported(s.title.toUpperCase())
+  ]);
+  if (unsupported.size) {
+    const chars = Array.from(unsupported).slice(0, 6).map(ch => {
+      const code = ch.codePointAt(0);
+      return code < 32 || /\s/u.test(ch) ? 'U+' + code.toString(16).toUpperCase() : ch;
+    });
+    const error = new Error('Cover title contains characters unavailable in this PDF font. Replace ' + chars.join(' '));
+    error.field = 'fTitle';
+    throw error;
+  }
   const plan = pagePlan(s, cal, niche);
   const ids = new Map(plan.map((p, i) => [p.id, i]));
   const monthById = {}; for (const m of display.months) monthById[m.id] = m; for (const m of cal.months) monthById[m.id] = m;
@@ -2434,6 +2496,16 @@ function invalidate() {
   setBadge('pending', 'Checking every link…');
 }
 function auditFailed(error) {
+  if (error.field === 'fTitle') {
+    $('fTitle').setAttribute('aria-invalid', 'true');
+    $('titleHelp').classList.add('invalid');
+    $('titleHelp').textContent = error.message;
+    $('preview').textContent = '';
+    $('dateJump').hidden = true;
+    $('pageInfo').textContent = 'Update the cover title to continue.';
+    $('prevPage').disabled = $('nextPage').disabled = true;
+    $('jumps').textContent = '';
+  }
   setBadge('fail', 'Could not verify this planner. ' + error.message);
 }
 function rebuild() {
@@ -2442,10 +2514,17 @@ function rebuild() {
   const keep = model?.plan[state.page];
   try {
     model = buildPlanner(state.settings, FONTS, { edition: EDITION });
+    $('fTitle').removeAttribute('aria-invalid');
+    $('titleHelp').classList.remove('invalid');
+    $('titleHelp').textContent = 'Use Latin letters supported by the PDF fonts.';
     state.settings = model.settings;
     if (keep) {
       const exact = model.plan.findIndex((p) => p.id === keep.id);
-      const fallback = keep.kind === 'day' ? keep.parent : null;
+      // Week ids depend on the first weekday. Preserve the selected date
+      // when toggling weekly mode and the first weekday together.
+      const anchor = keep.kind === 'day' ? keep.id.slice(4) : $('jumpDate').value;
+      const day = model.cal.days.find(d => d.id === 'day-' + anchor);
+      const fallback = (keep.kind === 'day' || keep.kind === 'week') && day ? day.weekId : null;
       state.page = exact >= 0 ? exact : Math.max(0, model.plan.findIndex((p) =>
         fallback ? p.id === fallback : p.kind === keep.kind));
     }
@@ -2484,11 +2563,32 @@ const JUMPS = [['cover', 'Cover'], ['year', 'Year'], ['month', 'Month'], ['week'
 function renderJumps() {
   $('jumps').innerHTML = JUMPS.filter(([k]) => model.plan.some((p) => p.kind === k)).map(([k, l]) => '<button type="button" class="jump" data-jump="' + k + '">' + l + '</button>').join('');
 }
+function syncDate(item) {
+  const dates = model.cal.days;
+  $('dateJump').hidden = !model.cal.dated || !dates.length;
+  if ($('dateJump').hidden) return;
+  const control = $('jumpDate');
+  control.min = dates[0].id.slice(4);
+  control.max = dates[dates.length - 1].id.slice(4);
+  if (!control.value || !control.validity.valid) control.value = control.min;
+  if (item.kind === 'day') control.value = item.id.slice(4);
+  if (item.kind === 'week') {
+    if (!dates.some(d => d.weekId === item.id && d.id === 'day-' + control.value)) {
+      control.value = dates.find(d => d.weekId === item.id).id.slice(4);
+    }
+  }
+  $('jumpToDate').textContent = model.settings.daily ? 'Open day' : 'Open week';
+}
+
 function showPage(i) {
+  if (!model || $('fTitle').hasAttribute('aria-invalid')) return;
   state.page = Math.max(0, Math.min(model.plan.length - 1, i));
   const page = model.doc.pages[state.page];
   $('preview').innerHTML = pageToSvg(page);
   const item = model.plan[state.page];
+  $('prevPage').disabled = state.page === 0;
+  $('nextPage').disabled = state.page === model.plan.length - 1;
+  syncDate(item);
   $('pageInfo').textContent = 'Page ' + (state.page + 1) + ' of ' + model.plan.length + ' · ' + item.title;
   for (const b of document.querySelectorAll('.jump')) b.classList.toggle('on', b.dataset.jump === item.kind);
 }
@@ -2574,6 +2674,14 @@ function bind() {
   for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', () => {
     invalidate();
     editTimer = setTimeout(readForm, 350);
+  });
+  $('dateJump').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!model || !model.cal.dated) return;
+    const day = model.cal.days.find(d => d.id === 'day-' + $('jumpDate').value);
+    if (!day) return;
+    goTarget(model.settings.daily ? day.id : day.weekId);
+    $('pageInfo').focus({ preventScroll: true });
   });
   $('preview').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;

@@ -68,6 +68,23 @@ incoming link while neither is reachable from the cover. Earlier versions
 reported a four-page example with two such pairs as **4/4 links verified**.
 The check now flags pages 3 and 4 and blocks the download.
 
+Use **Find date** to open an existing day or its week. The field accepts
+the dates in the current planner. For example, January 31 in the 2027 sample
+falls in Week 5 with Monday starts and Week 6 with Sunday starts. Changing
+the first weekday keeps that date selected. The date field is part of the
+browser preview. PDF readers use the links in the planner.
+
+### Checking a cover title
+
+The cover and its repeated uppercase header use different embedded fonts.
+The app now checks both before enabling download. A composed accent and
+its decomposed equivalent print alike. Previously, typing `Cafe` followed
+by a combining acute accent could print `Cafe?` even after every link passed.
+If a character cannot be printed, the app identifies it and pauses export
+until the title is edited. The PDF uses WinAnsi and cannot represent every
+writing system. Long titles wrap to two lines. A running header can be
+shortened to leave space for navigation.
+
 ## Running the offline checks
 
 - Run `node --test tests/navigation.test.cjs` with Node.js 20 or later.
@@ -79,6 +96,11 @@ The check now flags pages 3 and 4 and blocks the download.
   keyboard navigation, edits and all four January sample combinations. An
   independent PDF reader checks every link and bookmark and compares all
   31 monthly date destinations against Python's calendar.
+
+- Run `python tests/offline-cover.py` with the same browser dependencies.
+  This compares the PDF and preview for an accented title and a wide
+  40-character title, rejects unsupported text, and exercises weekly
+  and daily date jumps with both calendar starts.
 
 The built-in checker reads the PDF structure emitted by PlannerCrate.
 Import behavior and gesture handling depend on the destination app.
