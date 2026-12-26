@@ -87,6 +87,7 @@ select:disabled{opacity:.55}
 .preview svg{width:100%;height:auto;display:block}
 .preview .pc-hit{transition:fill .12s}
 .preview .pc-hit:hover{fill:rgba(181,100,74,.16)}
+.preview .pc-hit:focus-visible{outline:3px solid #963a24;fill:rgba(181,100,74,.25)}
 .preview.hits .pc-hit{fill:rgba(181,100,74,.18);stroke:rgba(181,100,74,.85);stroke-width:1.2}
 .pager{display:flex;align-items:center;gap:12px;margin:12px 4px 0;flex-wrap:wrap}
 .icon-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:22px;line-height:1;cursor:pointer;color:var(--ink)}
@@ -199,9 +200,9 @@ select:disabled{opacity:.55}
         <label class="check small"><input type="checkbox" id="showHits"> Show tap areas</label>
       </div>
       <div class="stage-device" id="stageDevice"><div id="preview" class="preview" aria-live="polite"></div></div>
-      <div class="pager"><button id="prevPage" class="icon-btn" type="button" aria-label="Previous page">‹</button><span id="pageInfo">Page 1</span><button id="nextPage" class="icon-btn" type="button" aria-label="Next page">›</button><span class="tap-hint">Tip: tap tabs, dates and arrows in the preview — they work like the PDF.</span></div>
+      <div class="pager"><button id="prevPage" class="icon-btn" type="button" aria-label="Previous page">‹</button><span id="pageInfo" tabindex="-1" aria-live="polite">Page 1</span><button id="nextPage" class="icon-btn" type="button" aria-label="Next page">›</button><span class="tap-hint">Tip: tap tabs, dates and arrows in the preview — they work like the PDF.</span></div>
       <div class="download">
-        <div class="audit"><span id="auditBadge" class="badge" data-state="pending">Checking links…</span><span id="stats" class="stats"></span></div>
+        <div class="audit"><span id="auditBadge" role="status" class="badge" data-state="pending">Checking links…</span><span id="stats" class="stats"></span></div>
         <div class="dl-actions"><button id="reportBtn" class="btn btn-ghost paid-only" type="button" disabled>Link audit report</button><button id="downloadBtn" class="btn btn-primary" type="button" disabled>Download hyperlinked PDF</button></div>
       </div>
       <div id="studioPanel" class="studio studio-only">
@@ -478,7 +479,7 @@ __defs["pdf-engine.js"] = function(module, exports, require){
 'use strict';
 /*
  * PlannerCrate PDF Engine — a small, dependency-free PDF 1.7 writer (extended from the PuzzleCrate engine:
- * letter-spacing, bezier paths, /Dest + /A GoTo links for maximum note-app compatibility).
+ * letter-spacing, bezier paths and direct internal link destinations).
  * Works in Node and in the browser (no network, no CDN).
  * Coordinates: points (1 in = 72 pt), origin at the TOP-LEFT of the MediaBox, y grows downward.
  * Features: full TrueType embedding (FontFile2, unmodified font program), WinAnsi text with exact
@@ -810,7 +811,7 @@ class PDFDocument {
     (opts.parent || this.outlineRoot).children.push(node);
     return node;
   }
-  _pageIndex(target) { const i = typeof target === 'number' ? target : target.index; if (!(i >= 0 && i < this.pages.length)) throw new Error('Link/outline target page out of range: ' + i); return i; }
+  _pageIndex(target) { const i = typeof target === 'number' ? target : target?.index; if (!Number.isInteger(i) || i < 0 || i >= this.pages.length) throw new Error('Link/outline target page out of range: ' + i); return i; }
 
   /** Build PDF bytes synchronously (streams uncompressed). */
   saveSync() { return this._assemble(null); }
@@ -865,7 +866,7 @@ class PDFDocument {
         const ti = this._pageIndex(l.target);
         const tp = this.pages[ti];
         const dest = l.fit === 'XYZ' ? '[' + pageN[ti] + ' 0 R /XYZ 0 ' + fmt(tp.height - (l.top || 0)) + ' 0]' : '[' + pageN[ti] + ' 0 R /Fit]';
-        objs[annotN[i][k] - 1] = { head: '<< /Type /Annot /Subtype /Link /Rect ' + box({ x: l.x, y: l.y, w: l.w, h: l.h }) + ' /Border [0 0 0] /F 4 /Dest ' + dest + ' /A << /S /GoTo /D ' + dest + ' >> >>' };
+        objs[annotN[i][k] - 1] = { head: '<< /Type /Annot /Subtype /Link /Rect ' + box({ x: l.x, y: l.y, w: l.w, h: l.h }) + ' /Border [0 0 0] /F 4 /Dest ' + dest + ' >>' };
       });
     });
     // outlines
@@ -975,6 +976,8 @@ function isoWeek(d) {
 function isoWeeksInYear(y) { return isoWeek({ y, m: 11, d: 28 }).week; }
 /** US-style week number for Sunday-start calendars: week 1 is the week that contains January 1. */
 function usWeek(d) {
+  const saturday = addDays(d, 6 - dow(d));
+  if (saturday.y !== d.y) return { year: saturday.y, week: 1 };
   const jan1 = { y: d.y, m: 0, d: 1 };
   return { year: d.y, week: Math.floor((dayOfYear(d) - 1 + dow(jan1)) / 7) + 1 };
 }
@@ -997,6 +1000,8 @@ function usHolidays(y) {
     const wd = dow(h.date);
     if (wd === 6 || wd === 0) { const obs = addDays(h.date, wd === 6 ? -1 : 1); if (obs.y === y && !out[key(obs)]) out[key(obs)] = h.name + ' (obs.)'; }
   }
+  // A Saturday New Year's Day is observed on the preceding Friday.
+  if (dow({ y: y + 1, m: 0, d: 1 }) === 6) out[key({ y, m: 11, d: 31 })] = "New Year's Day (obs.)";
   return out;
 }
 
@@ -1018,7 +1023,7 @@ function buildCalendar(opts) {
   if (opts.holidays) for (let y = sy; y <= ey; y++) Object.assign(hol, usHolidays(y));
   const weeks = [], weekByKey = {}, days = [];
   for (let s = weekStartOf(start, ws); cmp(s, end) <= 0; s = addDays(s, 7)) {
-    const wn = ws === 'mon' ? isoWeek(s) : usWeek(addDays(s, 6).y === s.y ? s : (inRange(s) ? s : addDays(s, 6)));
+    const wn = ws === 'mon' ? isoWeek(s) : usWeek(s);
     const w = { id: 'week-' + key(s), start: s, end: addDays(s, 6), weekNo: weeks.length + 1, calWeek: wn.week, weekYear: wn.year, cells: [], homeMonth: null };
     for (let i = 0; i < 7; i++) {
       const d = addDays(s, i);
@@ -1607,7 +1612,7 @@ function week(page, ctx, w, idx) {
     const hh = MIN_HIT + 4 * u;
     const active = cell.inRange;
     k.card(b.x, b.y, b.w, b.h, { fill: active ? pal.paper : pal.paper, stroke: pal.rule, radius: 10 * u });
-    k.roundRect(b.x, b.y, b.w, hh, [10 * u, 10 * u, 0, 0], { fill: active ? (i >= 5 ? pal.soft : pal.panel) : shade(pal.panel, pal.dark ? -0.2 : 0.4), stroke: null });
+    k.roundRect(b.x, b.y, b.w, hh, [10 * u, 10 * u, 0, 0], { fill: active ? (['Saturday', 'Sunday'].includes(cell.weekday) ? pal.soft : pal.panel) : shade(pal.panel, pal.dark ? -0.2 : 0.4), stroke: null });
     const ls = k.fs(8.2);
     k.label(cell.weekday.slice(0, 3), b.x + 10 * u, b.y + hh / 2 + ls * 0.36, { size: ls, color: active ? pal.accent : pal.faint });
     if (s.dated) page.text(String(cell.date.d), b.x + b.w - 10 * u, b.y + hh / 2 + k.fs(7), { font: 'serif', size: k.fs(19), color: active ? pal.ink : pal.faint, align: 'right' });
@@ -1763,7 +1768,7 @@ function trackerIndex(page, ctx, list) {
   const { g, pal } = ctx; const u = g.u;
   const k = frame(page, ctx, { nav: 'trackers' });
   header(page, ctx, k, { kicker: 'Trackers & templates', title: ctx.niche.name, chips: [{ label: 'Year', target: 'year' }, { label: 'Notes', target: 'notes-0' }] });
-  const items = list.concat([{ id: 'notes-0', title: 'Notes', desc: 'Lined, dot grid and graph pages' }, { id: 'guide', title: 'How to use', desc: 'Tapping links in GoodNotes, Notability & more' }]);
+  const items = list.concat([{ id: 'notes-0', title: 'Notes', desc: 'Lined, dot grid and graph pages' }, { id: 'guide', title: 'How to use', desc: 'Tapping links in GoodNotes, Notability & more' }]).filter((item) => ctx.hasPage(item.id));
   const cols = g.portrait ? 2 : 3, rows = Math.ceil(items.length / cols);
   const cw = (g.body.w - g.gap * (cols - 1)) / cols, ch = Math.min(150 * u, (g.body.h - g.gap * (rows - 1)) / rows);
   items.forEach((it, i) => {
@@ -2101,7 +2106,7 @@ function buildPlanner(input, fonts, opts) {
   }
   // resolve link targets (ids → page indexes); remember intended ids for the audit
   let links = 0;
-  for (const page of doc.pages) for (const l of page.links) { if (typeof l.target === 'string') { l.targetId = l.target; l.target = ids.get(l.target); } links++; }
+  for (const page of doc.pages) for (const l of page.links) { if (typeof l.target === 'string') { l.targetId = l.target; l.target = ids.get(l.target); } l.targetTitle = plan[l.target].title; links++; }
   // bookmarks (nested outline)
   const node = {};
   for (const item of plan) {
@@ -2130,6 +2135,7 @@ function latin1(bytes) {
 }
 function parseObjects(str) {
   const sx = str.lastIndexOf('startxref');
+  if (sx < 0 || !str.trimEnd().endsWith('%%EOF')) throw new Error('Incomplete PDF');
   const xrefPos = parseInt(str.slice(sx + 9).trim(), 10);
   const m = /xref\s+0\s+(\d+)/.exec(str.slice(xrefPos, xrefPos + 40));
   if (!m) throw new Error('No classic xref table');
@@ -2149,69 +2155,128 @@ function parseObjects(str) {
   const trailer = str.slice(str.indexOf('trailer', start), sx);
   return { heads, trailer, count: n - 1 };
 }
-const nums = (s) => s.trim().split(/\s+/).map(Number);
+function rectangle(header, key) {
+  const match = new RegExp('/' + key + ' \\[([^\\]]*)\\]').exec(header);
+  if (!match) return null;
+  const box = match[1].trim().split(/\s+/).map(Number);
+  return box.length === 4 && box.every(Number.isFinite) && box[2] > box[0] && box[3] > box[1] ? box : null;
+}
 
-/**
- * Audits a PDF: every /Link must have /Dest and /A GoTo pointing at the same existing page, a rect inside the page,
- * a short side of at least minHit pt, and no overlap with another link on the same page. Bookmarks are checked too.
- */
-function auditPdf(bytes, opts) {
-  opts = opts || {};
-  const minHit = opts.minHit == null ? 40 : opts.minHit;
-  const str = latin1(bytes);
-  const { heads, trailer } = parseObjects(str);
-  const root = Number(/\/Root (\d+) 0 R/.exec(trailer)[1]);
-  const cat = heads.get(root);
-  const pagesN = Number(/\/Pages (\d+) 0 R/.exec(cat)[1]);
-  const kids = /\/Kids \[([^\]]*)\]/.exec(heads.get(pagesN))[1].match(/\d+ 0 R/g).map((r) => parseInt(r, 10));
+function references(list) {
+  if (!list.trim()) return [];
+  if (!/^(?:\s*\d+ 0 R)+\s*$/.test(list)) throw new Error('Invalid object references');
+  return list.match(/\d+ 0 R/g).map((r) => parseInt(r, 10));
+}
+
+// PlannerCrate writes a flat page tree, one direct destination per link and
+// a classic cross-reference table. This reader is specific to that format.
+function auditPdf(bytes, opts = {}) {
+  const minHit = opts.minHit ?? 40;
+  const expected = opts.expectedTargets;
+  const { heads, trailer } = parseObjects(latin1(bytes));
+  const cat = heads.get(Number(/\/Root (\d+) 0 R/.exec(trailer)?.[1]));
+  const tree = heads.get(Number(/\/Pages (\d+) 0 R/.exec(cat)?.[1]));
+  const kids = references(/\/Kids \[([^\]]*)\]/.exec(tree)?.[1] || '');
+  if (!kids.length || new Set(kids).size !== kids.length ||
+      kids.length !== Number(/\/Count (\d+)/.exec(tree)?.[1])) throw new Error('Invalid page tree');
   const pageIndex = new Map(kids.map((n, i) => [n, i]));
-  const res = { pages: kids.length, links: 0, ok: 0, broken: [], mismatched: 0, tooSmall: [], overlaps: [], outOfPage: [], minSide: Infinity, incoming: new Array(kids.length).fill(0), outlines: 0, outlineBroken: 0, perPage: [] };
+  const graph = kids.map(() => []);
+  const res = {
+    pages: kids.length, links: 0, ok: 0, broken: [], mismatched: 0, tooSmall: [],
+    overlaps: [], outOfPage: [], minSide: Infinity, outlines: 0, outlineBroken: 0, perPage: []
+  };
+  if (expected && expected.length !== kids.length) res.mismatched++;
   kids.forEach((pn, pi) => {
     const h = heads.get(pn);
-    const mb = nums(/\/MediaBox \[([^\]]*)\]/.exec(h)[1]);
-    const am = /\/Annots \[([^\]]*)\]/.exec(h);
-    const rects = [];
-    const refs = am ? am[1].match(/\d+ 0 R/g).map((r) => parseInt(r, 10)) : [];
+    const mb = rectangle(h, 'MediaBox');
+    if (!mb || !h.includes('/Type /Page ')) throw new Error('Invalid page ' + (pi + 1));
+    const refs = references(/\/Annots \[([^\]]*)\]/.exec(h)?.[1] || '');
+    const rects = [], invalid = new Set();
+    if (expected && expected[pi]?.length !== refs.length) res.mismatched++;
     res.perPage.push(refs.length);
-    for (const an of refs) {
+    res.links += refs.length;
+    refs.forEach((an, index) => {
       const a = heads.get(an) || '';
-      if (!/\/Subtype \/Link/.test(a)) continue;
-      res.links++;
-      const rect = nums(/\/Rect \[([^\]]*)\]/.exec(a)[1]);
-      const d = /\/Dest \[(\d+) 0 R \/(\w+)/.exec(a);
-      const g = /\/A << \/S \/GoTo \/D \[(\d+) 0 R \/(\w+)/.exec(a);
-      const dt = d ? pageIndex.get(Number(d[1])) : undefined, gt = g ? pageIndex.get(Number(g[1])) : undefined;
-      let good = true;
-      if (dt === undefined || gt === undefined) { good = false; res.broken.push({ page: pi + 1, annot: an }); }
-      else if (dt !== gt) { good = false; res.mismatched++; }
-      const [x0, y0, x1, y1] = rect, w = x1 - x0, hh = y1 - y0;
-      const side = Math.min(w, hh); res.minSide = Math.min(res.minSide, side);
-      if (side < minHit - 0.01) { good = false; res.tooSmall.push({ page: pi + 1, w: +w.toFixed(1), h: +hh.toFixed(1) }); }
-      if (x0 < mb[0] - 0.01 || y0 < mb[1] - 0.01 || x1 > mb[2] + 0.01 || y1 > mb[3] + 0.01) { good = false; res.outOfPage.push({ page: pi + 1 }); }
-      for (const r of rects) {
-        const ix = Math.min(x1, r[2]) - Math.max(x0, r[0]), iy = Math.min(y1, r[3]) - Math.max(y0, r[1]);
-        if (ix > 0.01 && iy > 0.01) { good = false; res.overlaps.push({ page: pi + 1, a: rect, b: r }); }
+      const rect = rectangle(a, 'Rect');
+      const dest = /\/Dest \[(\d+) 0 R \/(?:Fit|XYZ -?[\d.]+ -?[\d.]+ 0)\]/.exec(a);
+      const target = pageIndex.get(Number(dest?.[1]));
+      if (!a.includes('/Subtype /Link ') || /\/A\s/.test(a) || !rect || target === undefined) {
+        invalid.add(index);
+        res.broken.push({ page: pi + 1, annot: an });
+        return;
       }
-      rects.push(rect);
-      if (good) res.ok++;
-      if (dt !== undefined) res.incoming[dt]++;
+      if (expected && expected[pi]?.[index] !== target) {
+        invalid.add(index);
+        res.mismatched++;
+      }
+      const [x0, y0, x1, y1] = rect, w = x1 - x0, height = y1 - y0;
+      const side = Math.min(w, height);
+      res.minSide = Math.min(res.minSide, side);
+      if (side < minHit - 0.01) {
+        invalid.add(index);
+        res.tooSmall.push({ page: pi + 1, w: +w.toFixed(1), h: +height.toFixed(1) });
+      }
+      if (x0 < mb[0] - 0.01 || y0 < mb[1] - 0.01 || x1 > mb[2] + 0.01 || y1 > mb[3] + 0.01) {
+        invalid.add(index);
+        res.outOfPage.push({ page: pi + 1 });
+      }
+      for (const prev of rects) {
+        const r = prev.rect;
+        const ix = Math.min(x1, r[2]) - Math.max(x0, r[0]), iy = Math.min(y1, r[3]) - Math.max(y0, r[1]);
+        if (ix > 0.01 && iy > 0.01) {
+          invalid.add(index);
+          invalid.add(prev.index);
+          res.overlaps.push({ page: pi + 1, a: rect, b: r });
+        }
+      }
+      rects.push({ rect, index, target });
+    });
+    for (const item of rects) if (!invalid.has(item.index)) {
+      res.ok++;
+      graph[pi].push(item.target);
     }
   });
-  // outlines
+
+  // Each bookmark must resolve to a page. Visit each node only once.
   const om = /\/Outlines (\d+) 0 R/.exec(cat);
   if (om) {
-    const walk = (first) => { let n = first; let guard = 0; while (n && guard++ < 100000) { const h = heads.get(n); res.outlines++; const d = /\/Dest \[(\d+) 0 R/.exec(h); if (!d || !pageIndex.has(Number(d[1]))) res.outlineBroken++; const f = /\/First (\d+) 0 R/.exec(h); if (f) walk(Number(f[1])); const nx = /\/Next (\d+) 0 R/.exec(h); n = nx ? Number(nx[1]) : 0; } };
-    const f = /\/First (\d+) 0 R/.exec(heads.get(Number(om[1])));
-    if (f) walk(Number(f[1]));
+    const first = /\/First (\d+) 0 R/.exec(heads.get(Number(om[1])));
+    const pending = first ? [Number(first[1])] : [];
+    if (!first) res.outlineBroken++;
+    const visited = new Set();
+    while (pending.length) {
+      const id = pending.pop(), head = heads.get(id);
+      if (!head || visited.has(id)) { res.outlineBroken++; continue; }
+      visited.add(id);
+      res.outlines++;
+      const d = /\/Dest \[(\d+) 0 R \/Fit\]/.exec(head);
+      if (!d || !pageIndex.has(Number(d[1]))) res.outlineBroken++;
+      for (const child of head.matchAll(/\/(?:First|Next) (\d+) 0 R/g)) pending.push(Number(child[1]));
+    }
   }
-  res.unreachable = res.incoming.map((c, i) => (c === 0 && i !== 0 ? i + 1 : 0)).filter(Boolean);
-  res.passed = res.broken.length === 0 && res.mismatched === 0 && res.tooSmall.length === 0 && res.overlaps.length === 0 && res.outOfPage.length === 0 && res.outlineBroken === 0 && res.links === res.ok;
-  if (res.minSide === Infinity) res.minSide = 0;
-  res.minSide = Math.round(res.minSide * 100) / 100;
-  delete res.incoming;
+  if (opts.expectedOutlines != null && res.outlines !== opts.expectedOutlines) res.outlineBroken++;
+
+  // An isolated pair of pages can have incoming links but no path from the cover.
+  const seen = new Set([0]);
+  for (const page of seen) for (const target of graph[page]) seen.add(target);
+  res.unreachable = kids.map((_, i) => i).filter(i => !seen.has(i)).map(i => i + 1);
+  res.passed = res.links > 0 && res.links === res.ok && !res.unreachable.length &&
+    !res.mismatched && !res.outlineBroken;
+  res.minSide = Number.isFinite(res.minSide) ? Math.round(res.minSide * 100) / 100 : 0;
   return res;
 }
-function badgeText(a) { return a.ok.toLocaleString('en-US') + '/' + a.links.toLocaleString('en-US') + ' links verified · ' + (a.links - a.ok) + ' broken'; }
+
+function badgeText(a) {
+  const counts = a.ok.toLocaleString('en-US') + '/' + a.links.toLocaleString('en-US') + ' links verified';
+  if (a.passed) return counts + ' · 0 broken';
+  const reasons = [];
+  if (!a.links) reasons.push('no links');
+  if (a.links > a.ok) reasons.push((a.links - a.ok) + ' invalid');
+  if (a.mismatched) reasons.push('page plan mismatch');
+  if (a.outlineBroken) reasons.push('bookmark error');
+  if (a.unreachable.length) reasons.push(a.unreachable.length + ' unreachable pages');
+  return counts + ' · ' + reasons.join(' · ');
+}
 module.exports = { auditPdf, badgeText, parseObjects, latin1 };
 
 };
@@ -2261,7 +2326,8 @@ function pageToSvg(page, opts) {
   }
   if (opts.links !== false) for (const l of page.links) {
     const tid = l.targetId != null ? l.targetId : (typeof l.target === 'number' ? String(l.target) : l.target);
-    parts.push('<rect class="pc-hit" data-target="' + esc(String(tid)) + '" x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" fill="transparent" stroke="none" cursor="pointer"/>');
+    const label = esc('Open ' + (l.targetTitle || tid));
+    parts.push('<rect class="pc-hit" role="link" tabindex="0" aria-label="' + label + '" data-target="' + esc(String(tid)) + '" x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" fill="transparent" stroke="none" cursor="pointer"/>');
   }
   parts.push('</svg>');
   return parts.join('');
@@ -2357,34 +2423,63 @@ function setMode(m) {
 }
 
 // ---------- build + preview ----------
-let rebuildTimer = 0;
-function rebuild() {
-  const my = ++gen;
+let rebuildTimer = 0, editTimer = 0;
+function invalidate() {
+  clearTimeout(rebuildTimer);
+  clearTimeout(editTimer);
+  gen++;
   pdf = null; audit = null;
   $('downloadBtn').disabled = true; $('reportBtn').disabled = true;
+  $('stats').textContent = '';
   setBadge('pending', 'Checking every link…');
-  const keepKind = model && model.plan[state.page] ? model.plan[state.page].kind : null;
-  model = buildPlanner(state.settings, FONTS, { edition: EDITION });
-  state.settings = model.settings;
-  if (keepKind) { const i = model.plan.findIndex((p) => p.kind === keepKind); state.page = i >= 0 ? i : 0; }
-  state.page = Math.min(state.page, model.plan.length - 1);
-  $('stageDevice').classList.toggle('portrait', DEVICES[state.settings.device].h > DEVICES[state.settings.device].w);
-  renderJumps(); showPage(state.page); save();
-  if (EDITION === 'free') renderMarketing();
-  clearTimeout(rebuildTimer);
+}
+function auditFailed(error) {
+  setBadge('fail', 'Could not verify this planner. ' + error.message);
+}
+function rebuild() {
+  invalidate();
+  const my = gen;
+  const keep = model?.plan[state.page];
+  try {
+    model = buildPlanner(state.settings, FONTS, { edition: EDITION });
+    state.settings = model.settings;
+    if (keep) {
+      const exact = model.plan.findIndex((p) => p.id === keep.id);
+      const fallback = keep.kind === 'day' ? keep.parent : null;
+      state.page = exact >= 0 ? exact : Math.max(0, model.plan.findIndex((p) =>
+        fallback ? p.id === fallback : p.kind === keep.kind));
+    }
+    state.page = Math.min(state.page, model.plan.length - 1);
+    $('stageDevice').classList.toggle('portrait', DEVICES[state.settings.device].h > DEVICES[state.settings.device].w);
+    renderJumps(); showPage(state.page); save();
+    if (EDITION === 'free') renderMarketing();
+  } catch (error) {
+    auditFailed(error);
+    return;
+  }
   rebuildTimer = setTimeout(async () => {
-    const bytes = await model.doc.save();
-    if (my !== gen) return;
-    const a = auditPdf(bytes);
-    if (my !== gen) return;
-    pdf = bytes; audit = a;
-    setBadge(a.passed ? 'ok' : 'fail', badgeText(a));
-    $('stats').textContent = a.pages + ' pages · ' + (bytes.length / 1048576).toFixed(2) + ' MB · ' + a.outlines + ' bookmarks · smallest tap area ' + Math.round(a.minSide) + ' pt';
-    $('downloadBtn').disabled = !a.passed; $('reportBtn').disabled = false;
-    const chip = $('heroChip'); if (chip) chip.textContent = badgeText(a);
+    try {
+      const ids = new Map(model.plan.map((p, i) => [p.id, i]));
+      const expectedTargets = model.doc.pages.map((p) => p.links.map((link) => ids.get(link.targetId)));
+      const bytes = await model.doc.save();
+      if (my !== gen) return;
+      const a = auditPdf(bytes, { expectedTargets, expectedOutlines: model.plan.length });
+      pdf = bytes; audit = a;
+      setBadge(a.passed ? 'ok' : 'fail', badgeText(a));
+      $('stats').textContent = a.pages + ' pages · ' + (bytes.length / 1048576).toFixed(2) + ' MB · ' + a.outlines + ' bookmarks · smallest tap area ' + Math.round(a.minSide) + ' pt';
+      $('downloadBtn').disabled = !a.passed; $('reportBtn').disabled = false;
+    } catch (error) {
+      if (my === gen) auditFailed(error);
+    }
   }, 60);
 }
-function setBadge(st, txt) { const b = $('auditBadge'); b.dataset.state = st; b.textContent = txt; }
+function setBadge(st, txt) {
+  const b = $('auditBadge');
+  b.dataset.state = st;
+  b.textContent = txt;
+  const chip = $('heroChip');
+  if (chip) chip.textContent = txt;
+}
 const JUMPS = [['cover', 'Cover'], ['year', 'Year'], ['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['tracker', 'Trackers'], ['notes', 'Notes']];
 function renderJumps() {
   $('jumps').innerHTML = JUMPS.filter(([k]) => model.plan.some((p) => p.kind === k)).map(([k, l]) => '<button type="button" class="jump" data-jump="' + k + '">' + l + '</button>').join('');
@@ -2406,8 +2501,8 @@ function renderMarketing() {
   if (key === marketingKey) return; marketingKey = key;
   const first = (k) => model.doc.pages[model.plan.findIndex((p) => p.kind === k)];
   const hero = $('heroShot'); if (hero) hero.innerHTML = pageToSvg(first('month'), { links: false });
-  const items = [['cover', 'Editorial cover', 'Your title, year and shop name.'], ['year', 'Year at a glance', '12 mini calendars + annual goals.'], ['month', 'Monthly spreads', 'Every date opens its daily page.'], ['week', 'Weekly spreads', 'Focus, habits and a weekly review.'], ['day', 'Daily pages', 'Schedule 6 am–10 pm, top 3, to-dos.'], ['tracker', 'Niche trackers', 'Real tracker pages for each niche.']];
-  const g = $('insideGrid'); if (g) g.innerHTML = items.map(([k, t, d]) => '<div class="inside-card"><div class="thumb">' + pageToSvg(first(k), { links: false }) + '</div><h3>' + t + '</h3><p>' + d + '</p></div>').join('');
+  const items = [['cover', 'Editorial cover', 'Your title, year and shop name.'], ['year', 'Year at a glance', '12 mini calendars + annual goals.'], ['month', 'Monthly spreads', state.settings.daily ? 'Each date opens its daily page.' : 'Each date opens its week.'], ['week', 'Weekly spreads', 'Focus, habits and a weekly review.'], ['day', 'Daily pages', 'Schedule 6 am–10 pm, top 3, to-dos.'], ['tracker', 'Niche trackers', 'Real tracker pages for each niche.']];
+  const g = $('insideGrid'); if (g) g.innerHTML = items.filter(([k]) => first(k)).map(([k, t, d]) => '<div class="inside-card"><div class="thumb">' + pageToSvg(first(k), { links: false }) + '</div><h3>' + t + '</h3><p>' + d + '</p></div>').join('');
 }
 
 // ---------- downloads ----------
@@ -2418,9 +2513,9 @@ function download(bytes, name, type) {
 }
 function auditReport() {
   const a = audit, s = state.settings;
-  return ['PlannerCrate link audit report', '', 'File: ' + fileName(s), 'Pages: ' + a.pages, 'Links checked: ' + a.links, 'Links OK: ' + a.ok, 'Broken links: ' + a.broken.length, 'Links whose /Dest and /A GoTo disagree: ' + a.mismatched,
+  return ['PlannerCrate link audit report', '', 'File: ' + fileName(s), 'Pages: ' + a.pages, 'Links checked: ' + a.links, 'Links OK: ' + a.ok, 'Broken links: ' + a.broken.length, 'Page plan mismatches: ' + a.mismatched,
     'Tap areas smaller than 40 pt: ' + a.tooSmall.length, 'Overlapping tap areas: ' + a.overlaps.length, 'Links outside the page: ' + a.outOfPage.length, 'Smallest tap area (short side): ' + a.minSide.toFixed(1) + ' pt',
-    'Bookmarks: ' + a.outlines + ' (broken: ' + a.outlineBroken + ')', 'Pages nobody links to: ' + (a.unreachable.length ? a.unreachable.join(', ') : 'none'), '', 'Result: ' + (a.passed ? 'PASS' : 'FAIL'), ''].join('\r\n');
+    'Bookmarks: ' + a.outlines + ' (broken: ' + a.outlineBroken + ')', 'Pages unreachable from the cover: ' + (a.unreachable.length ? a.unreachable.join(', ') : 'none'), '', 'Result: ' + (a.passed ? 'PASS' : 'FAIL'), ''].join('\r\n');
 }
 
 // ---------- Studio: Etsy listing images ----------
@@ -2476,7 +2571,18 @@ function bind() {
   $('modeBeginner').addEventListener('click', () => setMode('beginner'));
   $('modePro').addEventListener('click', () => setMode('pro'));
   for (const id of ['fPalette', 'fDevice', 'fWeekStart', 'fNiche', 'fType', 'fYear', 'fMonth', 'fDaily', 'fHolidays', 'fNotes']) $(id).addEventListener('change', readForm);
-  let t = 0; for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', () => { clearTimeout(t); t = setTimeout(readForm, 350); });
+  for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', () => {
+    invalidate();
+    editTimer = setTimeout(readForm, 350);
+  });
+  $('preview').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const hit = e.target.closest('.pc-hit');
+    if (!hit) return;
+    e.preventDefault();
+    goTarget(hit.dataset.target);
+    $('pageInfo').focus({ preventScroll: true });
+  });
   $('preview').addEventListener('click', (e) => { const h = e.target.closest('.pc-hit'); if (h) goTarget(h.dataset.target); });
   $('jumps').addEventListener('click', (e) => { const b = e.target.closest('[data-jump]'); if (b) { const i = model.plan.findIndex((p) => p.kind === b.dataset.jump); if (i >= 0) showPage(i); } });
   $('prevPage').addEventListener('click', () => showPage(state.page - 1));

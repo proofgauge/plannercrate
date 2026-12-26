@@ -48,7 +48,40 @@ Standard and Studio are sold on the [PlannerCrate website](https://proofgauge.gi
 
 ## What is in this repository
 
-Only the public website and free version: `index.html` (one self-contained file with the fonts built in), this README, the license and a screenshot. The paid editions are not published here.
+The public website and free version live in `index.html`, one self-contained file with the fonts built in. This repository includes the README, license, screenshot and development tests. The paid editions are not published here.
+
+## Weekly planning and navigation
+
+Choose **Pro** in the free app to see the settings. Clear **Daily pages** to
+open a date's week instead of a separate daily page. The January 2027 sample
+keeps the same date range. With six notes pages, a Monday start produces 21
+pages for weekly planning or 52 with daily pages. Sunday adds a sixth week.
+Changing the title or palette keeps your place in the preview. If you turn off
+daily pages while viewing a date, you move to its week. Use Tab and Enter to
+follow preview links from a keyboard.
+
+The app waits for the latest edit to finish before enabling download.
+Each PDF link uses one direct internal destination. The audit compares
+destinations and counts with the preview's page plan, checks tap areas, and
+follows links from the cover. An isolated pair of pages can each have an
+incoming link while neither is reachable from the cover. Earlier versions
+reported a four-page example with two such pairs as **4/4 links verified**.
+The check now flags pages 3 and 4 and blocks the download.
+
+## Running the offline checks
+
+- Run `node --test tests/navigation.test.cjs` with Node.js 20 or later.
+  The suite uses synthetic pages to check navigation, overlaps, missing links,
+  bookmarks and calendar boundaries.
+- Run `python tests/offline-navigation.py` with Python Playwright, Chromium
+  and pypdf installed. Set `CHROMIUM` to the executable path if needed.
+  The test opens the free app in memory with networking disabled. It checks
+  keyboard navigation, edits and all four January sample combinations. An
+  independent PDF reader checks every link and bookmark and compares all
+  31 monthly date destinations against Python's calendar.
+
+The built-in checker reads the PDF structure emitted by PlannerCrate.
+Import behavior and gesture handling depend on the destination app.
 
 ## How this was built (Grok Bot scope)
 
