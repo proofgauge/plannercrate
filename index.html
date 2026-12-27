@@ -63,6 +63,7 @@ html:not([data-edition=studio]) .studio-only,html:not([data-edition=studio]) .st
 .seg.on{background:var(--paper);color:var(--ink);box-shadow:0 4px 12px -6px rgba(0,0,0,.25)}
 .hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
 .pro{display:grid;gap:12px;margin-top:14px}
+.pro[hidden]{display:none}
 .pro label{display:grid;gap:5px;font-size:12.5px;font-weight:500;color:var(--muted)}
 .pro select,.pro input[type=text]{min-height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:400 14px Poppins,sans-serif;color:var(--ink);background:#fff}
 .pro select:focus,.pro input:focus{outline:2px solid rgba(181,100,74,.35);border-color:var(--accent)}
@@ -77,6 +78,14 @@ select:disabled{opacity:.55}
 .tip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--soft);color:var(--accent);font:600 11px Poppins,sans-serif;cursor:help;position:relative;vertical-align:middle}
 .tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:50%;top:26px;transform:translateX(-50%);width:240px;background:var(--ink);color:#fff;font:400 12.5px/1.45 Poppins,sans-serif;padding:10px 12px;border-radius:10px;z-index:30;text-transform:none;letter-spacing:0;box-shadow:var(--shadow)}
 .stage{padding:18px}
+.date-jump{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;font-size:13px}
+.date-jump[hidden]{display:none}
+.date-jump input{font:inherit;max-width:100%;min-height:38px;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:5px 10px}
+.title-help{font-size:12px;color:var(--muted)}
+.title-help.invalid,#draftStatus.invalid{color:#a12321}
+#retrySave,#editTitle{margin-top:6px}
+#retrySave[hidden],#editTitle[hidden]{display:none}
+#fTitle[aria-invalid=true]{border-color:#a12321}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .jumps{display:flex;gap:6px;flex-wrap:wrap}
 .jump{min-height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font:500 12.5px Poppins,sans-serif;color:var(--ink);cursor:pointer}
@@ -87,6 +96,7 @@ select:disabled{opacity:.55}
 .preview svg{width:100%;height:auto;display:block}
 .preview .pc-hit{transition:fill .12s}
 .preview .pc-hit:hover{fill:rgba(181,100,74,.16)}
+.preview .pc-hit:focus-visible{outline:3px solid #963a24;fill:rgba(181,100,74,.25)}
 .preview.hits .pc-hit{fill:rgba(181,100,74,.18);stroke:rgba(181,100,74,.85);stroke-width:1.2}
 .pager{display:flex;align-items:center;gap:12px;margin:12px 4px 0;flex-wrap:wrap}
 .icon-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:22px;line-height:1;cursor:pointer;color:var(--ink)}
@@ -177,6 +187,9 @@ select:disabled{opacity:.55}
         <button id="modeBeginner" class="seg on" type="button">Beginner</button><button id="modePro" class="seg" type="button">Pro</button>
       </div>
       <p class="hint" id="modeHint">Beginner mode: pick a preset above, then press Download. That's it.</p>
+      <p class="hint" id="draftStatus" role="status" aria-live="polite"></p>
+      <button id="retrySave" type="button" class="btn btn-ghost btn-sm" aria-describedby="draftStatus" hidden>Retry save</button>
+      <button id="editTitle" type="button" class="btn btn-ghost btn-sm" hidden>Edit cover title</button>
       <div id="proPanel" class="pro" hidden>
         <label>Color palette <span class="tip" tabindex="0" data-tip="The colors of the paper, tabs and accents.">?</span><select id="fPalette"></select></label>
         <div id="swatches" class="swatches" aria-hidden="true"></div>
@@ -187,7 +200,8 @@ select:disabled{opacity:.55}
         <label>Niche pack <span class="tip" tabindex="0" data-tip="A ready-made set of tracker pages for one type of buyer, such as budget planners or students.">?</span><select id="fNiche"></select></label>
         <div class="checks"><label class="check"><input type="checkbox" id="fDaily"> Daily pages</label><label class="check"><input type="checkbox" id="fHolidays"> US holidays</label></div>
         <label>Notes pages<select id="fNotes"><option>3</option><option>6</option><option>12</option><option>24</option></select></label>
-        <label>Cover title<input id="fTitle" type="text" maxlength="40" placeholder="e.g. Planner, Budget Planner"></label>
+        <label>Cover title<input id="fTitle" aria-describedby="titleHelp" type="text" maxlength="40" placeholder="e.g. Planner, Budget Planner"></label>
+        <span class="title-help" id="titleHelp">Use Latin letters supported by the PDF fonts.</span>
         <label class="paid-field">Shop name <span class="tip" tabindex="0" data-tip="Shown small on the cover and in the header line, e.g. your Etsy shop name.">?</span><input id="fShop" type="text" maxlength="40" placeholder="Your shop name"></label>
         <label class="studio-field">Buyer name (personalized cover) <span class="tip" tabindex="0" data-tip="For custom orders: prints 'Made for …' on the cover.">?</span><input id="fBuyer" type="text" maxlength="40" placeholder="e.g. Emma"></label>
         <p class="locked free-only">Full year, all 6 device sizes, 5 palettes, undated &amp; academic calendars and the commercial license come with <a href="#pricing">Standard</a>.</p>
@@ -198,10 +212,15 @@ select:disabled{opacity:.55}
         <div class="jumps" id="jumps"></div>
         <label class="check small"><input type="checkbox" id="showHits"> Show tap areas</label>
       </div>
+      <form id="dateJump" class="date-jump" hidden>
+        <label for="jumpDate">Find date</label>
+        <input type="date" id="jumpDate" required>
+        <button type="submit" class="jump" id="jumpToDate">Open day</button>
+      </form>
       <div class="stage-device" id="stageDevice"><div id="preview" class="preview" aria-live="polite"></div></div>
-      <div class="pager"><button id="prevPage" class="icon-btn" type="button" aria-label="Previous page">‹</button><span id="pageInfo">Page 1</span><button id="nextPage" class="icon-btn" type="button" aria-label="Next page">›</button><span class="tap-hint">Tip: tap tabs, dates and arrows in the preview — they work like the PDF.</span></div>
+      <div class="pager"><button id="prevPage" class="icon-btn" type="button" aria-label="Previous page">‹</button><span id="pageInfo" tabindex="-1" aria-live="polite">Page 1</span><button id="nextPage" class="icon-btn" type="button" aria-label="Next page">›</button><span class="tap-hint">Tip: tap tabs, dates and arrows in the preview — they work like the PDF.</span></div>
       <div class="download">
-        <div class="audit"><span id="auditBadge" class="badge" data-state="pending">Checking links…</span><span id="stats" class="stats"></span></div>
+        <div class="audit"><span id="auditBadge" role="status" class="badge" data-state="pending">Checking links…</span><span id="stats" class="stats"></span></div>
         <div class="dl-actions"><button id="reportBtn" class="btn btn-ghost paid-only" type="button" disabled>Link audit report</button><button id="downloadBtn" class="btn btn-primary" type="button" disabled>Download hyperlinked PDF</button></div>
       </div>
       <div id="studioPanel" class="studio studio-only">
@@ -478,7 +497,7 @@ __defs["pdf-engine.js"] = function(module, exports, require){
 'use strict';
 /*
  * PlannerCrate PDF Engine — a small, dependency-free PDF 1.7 writer (extended from the PuzzleCrate engine:
- * letter-spacing, bezier paths, /Dest + /A GoTo links for maximum note-app compatibility).
+ * letter-spacing, bezier paths and direct internal link destinations).
  * Works in Node and in the browser (no network, no CDN).
  * Coordinates: points (1 in = 72 pt), origin at the TOP-LEFT of the MediaBox, y grows downward.
  * Features: full TrueType embedding (FontFile2, unmodified font program), WinAnsi text with exact
@@ -597,7 +616,7 @@ class PDFFont {
   /** Exact advance width of a string in points at the given size (from the font's hmtx table). */
   widthOf(str, size) { let w = 0; for (const c of this.codes(str)) w += this.widths[c]; return (w * size) / 1000; }
   /** Characters that cannot be shown with this font's WinAnsi encoding. */
-  unsupported(str) { const bad = []; for (const ch of String(str)) { const cp = ch.codePointAt(0); if (winAnsiCode(cp) === 63 && ch !== '?') bad.push(ch); } return bad; }
+  unsupported(str) { const bad = []; for (const ch of String(str)) { const cp = ch.codePointAt(0); if ((winAnsiCode(cp) === 63 && ch !== '?') || !this.ttf.glyphOf(cp)) bad.push(ch); } return bad; }
   capHeightAt(size) { return (this.capHeight * size) / 1000; }
 }
 
@@ -810,7 +829,7 @@ class PDFDocument {
     (opts.parent || this.outlineRoot).children.push(node);
     return node;
   }
-  _pageIndex(target) { const i = typeof target === 'number' ? target : target.index; if (!(i >= 0 && i < this.pages.length)) throw new Error('Link/outline target page out of range: ' + i); return i; }
+  _pageIndex(target) { const i = typeof target === 'number' ? target : target?.index; if (!Number.isInteger(i) || i < 0 || i >= this.pages.length) throw new Error('Link/outline target page out of range: ' + i); return i; }
 
   /** Build PDF bytes synchronously (streams uncompressed). */
   saveSync() { return this._assemble(null); }
@@ -865,7 +884,7 @@ class PDFDocument {
         const ti = this._pageIndex(l.target);
         const tp = this.pages[ti];
         const dest = l.fit === 'XYZ' ? '[' + pageN[ti] + ' 0 R /XYZ 0 ' + fmt(tp.height - (l.top || 0)) + ' 0]' : '[' + pageN[ti] + ' 0 R /Fit]';
-        objs[annotN[i][k] - 1] = { head: '<< /Type /Annot /Subtype /Link /Rect ' + box({ x: l.x, y: l.y, w: l.w, h: l.h }) + ' /Border [0 0 0] /F 4 /Dest ' + dest + ' /A << /S /GoTo /D ' + dest + ' >> >>' };
+        objs[annotN[i][k] - 1] = { head: '<< /Type /Annot /Subtype /Link /Rect ' + box({ x: l.x, y: l.y, w: l.w, h: l.h }) + ' /Border [0 0 0] /F 4 /Dest ' + dest + ' >>' };
       });
     });
     // outlines
@@ -975,6 +994,8 @@ function isoWeek(d) {
 function isoWeeksInYear(y) { return isoWeek({ y, m: 11, d: 28 }).week; }
 /** US-style week number for Sunday-start calendars: week 1 is the week that contains January 1. */
 function usWeek(d) {
+  const saturday = addDays(d, 6 - dow(d));
+  if (saturday.y !== d.y) return { year: saturday.y, week: 1 };
   const jan1 = { y: d.y, m: 0, d: 1 };
   return { year: d.y, week: Math.floor((dayOfYear(d) - 1 + dow(jan1)) / 7) + 1 };
 }
@@ -997,6 +1018,8 @@ function usHolidays(y) {
     const wd = dow(h.date);
     if (wd === 6 || wd === 0) { const obs = addDays(h.date, wd === 6 ? -1 : 1); if (obs.y === y && !out[key(obs)]) out[key(obs)] = h.name + ' (obs.)'; }
   }
+  // A Saturday New Year's Day is observed on the preceding Friday.
+  if (dow({ y: y + 1, m: 0, d: 1 }) === 6) out[key({ y, m: 11, d: 31 })] = "New Year's Day (obs.)";
   return out;
 }
 
@@ -1018,7 +1041,7 @@ function buildCalendar(opts) {
   if (opts.holidays) for (let y = sy; y <= ey; y++) Object.assign(hol, usHolidays(y));
   const weeks = [], weekByKey = {}, days = [];
   for (let s = weekStartOf(start, ws); cmp(s, end) <= 0; s = addDays(s, 7)) {
-    const wn = ws === 'mon' ? isoWeek(s) : usWeek(addDays(s, 6).y === s.y ? s : (inRange(s) ? s : addDays(s, 6)));
+    const wn = ws === 'mon' ? isoWeek(s) : usWeek(s);
     const w = { id: 'week-' + key(s), start: s, end: addDays(s, 6), weekNo: weeks.length + 1, calWeek: wn.week, weekYear: wn.year, cells: [], homeMonth: null };
     for (let i = 0; i < 7; i++) {
       const d = addDays(s, i);
@@ -1280,9 +1303,19 @@ function frame(page, ctx, active) {
   // brand line (left of the pills)
   const room = px - g.x0 - 12 * u;
   if (room > 60 && ctx.brand) {
-    const bs = k.fit(ctx.brand.toUpperCase(), 'medium', k.fs(8.2), room, 6);
+    // The running header has a fixed gap before the navigation pills.
+    // Include letter spacing in the fit and shorten only this repeated label.
+    const width = room - 8 * u;
+    let text = ctx.brand.toUpperCase();
+    const measure = (s, size) => k.width(s, 'medium', size, size * 0.16);
+    const bs = Math.max(6, Math.min(k.fs(8.2), width / measure(text, 1)));
+    if (measure(text, bs) > width + 0.001) {
+      const letters = Array.from(text);
+      while (letters.length && measure(letters.join('') + '…', bs) > width) letters.pop();
+      text = letters.join('').trimEnd() + '…';
+    }
     page.circle(g.x0 + 3.2 * u, py + g.navH / 2, 3.2 * u, { fill: pal.accent2 });
-    k.label(ctx.brand, g.x0 + 12 * u, py + g.navH / 2 + bs * 0.36, { size: bs, color: pal.muted });
+    k.label(text, g.x0 + 12 * u, py + g.navH / 2 + bs * 0.36, { size: bs, color: pal.muted });
   }
   return k;
 }
@@ -1354,6 +1387,28 @@ const { wrapText } = require('../pdf-engine.js');
 const fmtShort = (d) => MON3[d.m].charAt(0) + MON3[d.m].slice(1).toLowerCase() + ' ' + d.d;
 
 // ---------------------------------------------------------------- cover
+// Keep a short title on one line. If it would shrink below 14 pt,
+// select the most balanced two-line break and keep the full title.
+function coverLines(font, title, size, width) {
+  const usable = width * 0.98;
+  const fit = text => usable / Math.max(0.001, font.widthOf(text, 1));
+  if (fit(title) >= 14) return { lines: [title], size: Math.min(size, fit(title)) };
+  const chars = Array.from(title);
+  let best = { lines: [title], size: fit(title) };
+  for (const wordsOnly of [true, false]) {
+    for (let i = 1; i < chars.length; i++) {
+      if (wordsOnly && chars[i] !== ' ') continue;
+      const a = chars.slice(0, i).join('').trim(), b = chars.slice(i).join('').trim();
+      if (!a || !b) continue;
+      const available = Math.min(fit(a), fit(b));
+      if (available > best.size) best = { lines: [a, b], size: available };
+    }
+    if (best.size >= 14) break;
+  }
+  best.size = Math.min(size / 2, best.size);
+  return best;
+}
+
 function cover(page, ctx) {
   const { g, pal, s } = ctx; const u = g.u;
   const k = frame(page, ctx, { nav: null });
@@ -1375,15 +1430,17 @@ function cover(page, ctx) {
   y += big * 0.95;
   page.text(yearStr, tx, y, { font: 'serif', size: big, color: pal.ink, align: al });
   const title = s.dated ? (s.title || ctx.niche.cover) : 'Undated ' + ((s.title || ctx.niche.cover).split(' ').slice(1).join(' ') || 'Planner').toLowerCase();
-  const ts = k.fit(title, 'serifIt', k.fs(40), txt.w, 14);
-  y += ts * 1.25;
-  page.text(title, tx, y, { font: 'serifIt', size: ts, color: pal.accent, align: al });
+  const layout = coverLines(page.doc.font('serifIt'), title, k.fs(40), txt.w);
+  for (const line of layout.lines) {
+    y += layout.size * 1.25;
+    page.text(line, tx, y, { font: 'serifIt', size: layout.size, color: pal.accent, align: al });
+  }
   y += 26 * u;
   const rw = Math.min(txt.w, 220 * u);
   k.rule(center ? tx - rw / 2 : tx, y, center ? tx + rw / 2 : tx + rw, { color: pal.accent2, width: 1.2 });
   y += 26 * u;
-  const feat = (s.dated ? ctx.cal.months.length + ' months · ' + ctx.cal.weeks.length + ' weeks' + (s.daily ? ' · ' + ctx.cal.days.length + ' days' : '') : '12 months · undated') + ' · hyperlinked';
-  const fz = k.fit(feat.toUpperCase(), 'medium', k.fs(8.6), txt.w, 6);
+  const feat = (s.dated ? ctx.cal.months.length + (ctx.cal.months.length === 1 ? ' month · ' : ' months · ') + ctx.cal.weeks.length + ' weeks' + (s.daily ? ' · ' + ctx.cal.days.length + ' days' : '') : '12 months · undated') + ' · hyperlinked';
+  const fz = Math.min(k.fs(8.6), txt.w / k.width(feat.toUpperCase(), 'medium', 1, 0.18));
   k.label(feat, tx, y, { size: fz, align: al, tracking: fz * 0.18 });
   y += 40 * u;
   const owner = s.buyerName ? 'Made for ' + s.buyerName : 'This planner belongs to';
@@ -1607,7 +1664,7 @@ function week(page, ctx, w, idx) {
     const hh = MIN_HIT + 4 * u;
     const active = cell.inRange;
     k.card(b.x, b.y, b.w, b.h, { fill: active ? pal.paper : pal.paper, stroke: pal.rule, radius: 10 * u });
-    k.roundRect(b.x, b.y, b.w, hh, [10 * u, 10 * u, 0, 0], { fill: active ? (i >= 5 ? pal.soft : pal.panel) : shade(pal.panel, pal.dark ? -0.2 : 0.4), stroke: null });
+    k.roundRect(b.x, b.y, b.w, hh, [10 * u, 10 * u, 0, 0], { fill: active ? (['Saturday', 'Sunday'].includes(cell.weekday) ? pal.soft : pal.panel) : shade(pal.panel, pal.dark ? -0.2 : 0.4), stroke: null });
     const ls = k.fs(8.2);
     k.label(cell.weekday.slice(0, 3), b.x + 10 * u, b.y + hh / 2 + ls * 0.36, { size: ls, color: active ? pal.accent : pal.faint });
     if (s.dated) page.text(String(cell.date.d), b.x + b.w - 10 * u, b.y + hh / 2 + k.fs(7), { font: 'serif', size: k.fs(19), color: active ? pal.ink : pal.faint, align: 'right' });
@@ -1763,7 +1820,7 @@ function trackerIndex(page, ctx, list) {
   const { g, pal } = ctx; const u = g.u;
   const k = frame(page, ctx, { nav: 'trackers' });
   header(page, ctx, k, { kicker: 'Trackers & templates', title: ctx.niche.name, chips: [{ label: 'Year', target: 'year' }, { label: 'Notes', target: 'notes-0' }] });
-  const items = list.concat([{ id: 'notes-0', title: 'Notes', desc: 'Lined, dot grid and graph pages' }, { id: 'guide', title: 'How to use', desc: 'Tapping links in GoodNotes, Notability & more' }]);
+  const items = list.concat([{ id: 'notes-0', title: 'Notes', desc: 'Lined, dot grid and graph pages' }, { id: 'guide', title: 'How to use', desc: 'Tapping links in GoodNotes, Notability & more' }]).filter((item) => ctx.hasPage(item.id));
   const cols = g.portrait ? 2 : 3, rows = Math.ceil(items.length / cols);
   const cw = (g.body.w - g.gap * (cols - 1)) / cols, ch = Math.min(150 * u, (g.body.h - g.gap * (rows - 1)) / rows);
   items.forEach((it, i) => {
@@ -2056,6 +2113,7 @@ function buildPlanner(input, fonts, opts) {
   opts = opts || {};
   const edition = opts.edition || 'standard';
   const s = normalize(input, edition);
+  s.title = s.title.normalize('NFC').trim().replace(/\s+/g, ' ');
   const pal = PALETTES[s.palette], dev = DEVICES[s.device], niche = NICHES[s.niche];
   const calOpts = { dated: s.dated, startYear: s.startYear, startMonth: s.startMonth, weekStart: s.weekStart, holidays: s.holidays, daily: s.daily };
   const cal = buildCalendar(Object.assign({}, calOpts, { months: s.months }));
@@ -2065,6 +2123,21 @@ function buildPlanner(input, fonts, opts) {
   const titleText = (s.title || niche.cover);
   const doc = new PDFDocument({ title: label + ' ' + titleText + ' — Hyperlinked Digital Planner', author: s.shopName || '', subject: niche.name + ' · ' + pal.name + ' · ' + dev.name, keywords: 'digital planner, hyperlinked, GoodNotes, Notability', creationDate: 'D:20260101000000Z', pageMode: 'UseOutlines' });
   for (const n of FONT_NAMES) { if (!fonts[n]) throw new Error('missing font ' + n); doc.addFont(n, fonts[n]); }
+  // Cover text appears twice, including the uppercase header. Check the
+  // actual embedded faces as well as the PDF encoding before drawing.
+  const unsupported = new Set([
+    ...doc.font('serifIt').unsupported(s.title),
+    ...doc.font('medium').unsupported(s.title.toUpperCase())
+  ]);
+  if (unsupported.size) {
+    const chars = Array.from(unsupported).slice(0, 6).map(ch => {
+      const code = ch.codePointAt(0);
+      return code < 32 || /\s/u.test(ch) ? 'U+' + code.toString(16).toUpperCase() : ch;
+    });
+    const error = new Error('Cover title contains characters unavailable in this PDF font. Replace ' + chars.join(' '));
+    error.field = 'fTitle';
+    throw error;
+  }
   const plan = pagePlan(s, cal, niche);
   const ids = new Map(plan.map((p, i) => [p.id, i]));
   const monthById = {}; for (const m of display.months) monthById[m.id] = m; for (const m of cal.months) monthById[m.id] = m;
@@ -2101,7 +2174,7 @@ function buildPlanner(input, fonts, opts) {
   }
   // resolve link targets (ids → page indexes); remember intended ids for the audit
   let links = 0;
-  for (const page of doc.pages) for (const l of page.links) { if (typeof l.target === 'string') { l.targetId = l.target; l.target = ids.get(l.target); } links++; }
+  for (const page of doc.pages) for (const l of page.links) { if (typeof l.target === 'string') { l.targetId = l.target; l.target = ids.get(l.target); } l.targetTitle = plan[l.target].title; links++; }
   // bookmarks (nested outline)
   const node = {};
   for (const item of plan) {
@@ -2130,6 +2203,7 @@ function latin1(bytes) {
 }
 function parseObjects(str) {
   const sx = str.lastIndexOf('startxref');
+  if (sx < 0 || !str.trimEnd().endsWith('%%EOF')) throw new Error('Incomplete PDF');
   const xrefPos = parseInt(str.slice(sx + 9).trim(), 10);
   const m = /xref\s+0\s+(\d+)/.exec(str.slice(xrefPos, xrefPos + 40));
   if (!m) throw new Error('No classic xref table');
@@ -2149,69 +2223,128 @@ function parseObjects(str) {
   const trailer = str.slice(str.indexOf('trailer', start), sx);
   return { heads, trailer, count: n - 1 };
 }
-const nums = (s) => s.trim().split(/\s+/).map(Number);
+function rectangle(header, key) {
+  const match = new RegExp('/' + key + ' \\[([^\\]]*)\\]').exec(header);
+  if (!match) return null;
+  const box = match[1].trim().split(/\s+/).map(Number);
+  return box.length === 4 && box.every(Number.isFinite) && box[2] > box[0] && box[3] > box[1] ? box : null;
+}
 
-/**
- * Audits a PDF: every /Link must have /Dest and /A GoTo pointing at the same existing page, a rect inside the page,
- * a short side of at least minHit pt, and no overlap with another link on the same page. Bookmarks are checked too.
- */
-function auditPdf(bytes, opts) {
-  opts = opts || {};
-  const minHit = opts.minHit == null ? 40 : opts.minHit;
-  const str = latin1(bytes);
-  const { heads, trailer } = parseObjects(str);
-  const root = Number(/\/Root (\d+) 0 R/.exec(trailer)[1]);
-  const cat = heads.get(root);
-  const pagesN = Number(/\/Pages (\d+) 0 R/.exec(cat)[1]);
-  const kids = /\/Kids \[([^\]]*)\]/.exec(heads.get(pagesN))[1].match(/\d+ 0 R/g).map((r) => parseInt(r, 10));
+function references(list) {
+  if (!list.trim()) return [];
+  if (!/^(?:\s*\d+ 0 R)+\s*$/.test(list)) throw new Error('Invalid object references');
+  return list.match(/\d+ 0 R/g).map((r) => parseInt(r, 10));
+}
+
+// PlannerCrate writes a flat page tree, one direct destination per link and
+// a classic cross-reference table. This reader is specific to that format.
+function auditPdf(bytes, opts = {}) {
+  const minHit = opts.minHit ?? 40;
+  const expected = opts.expectedTargets;
+  const { heads, trailer } = parseObjects(latin1(bytes));
+  const cat = heads.get(Number(/\/Root (\d+) 0 R/.exec(trailer)?.[1]));
+  const tree = heads.get(Number(/\/Pages (\d+) 0 R/.exec(cat)?.[1]));
+  const kids = references(/\/Kids \[([^\]]*)\]/.exec(tree)?.[1] || '');
+  if (!kids.length || new Set(kids).size !== kids.length ||
+      kids.length !== Number(/\/Count (\d+)/.exec(tree)?.[1])) throw new Error('Invalid page tree');
   const pageIndex = new Map(kids.map((n, i) => [n, i]));
-  const res = { pages: kids.length, links: 0, ok: 0, broken: [], mismatched: 0, tooSmall: [], overlaps: [], outOfPage: [], minSide: Infinity, incoming: new Array(kids.length).fill(0), outlines: 0, outlineBroken: 0, perPage: [] };
+  const graph = kids.map(() => []);
+  const res = {
+    pages: kids.length, links: 0, ok: 0, broken: [], mismatched: 0, tooSmall: [],
+    overlaps: [], outOfPage: [], minSide: Infinity, outlines: 0, outlineBroken: 0, perPage: []
+  };
+  if (expected && expected.length !== kids.length) res.mismatched++;
   kids.forEach((pn, pi) => {
     const h = heads.get(pn);
-    const mb = nums(/\/MediaBox \[([^\]]*)\]/.exec(h)[1]);
-    const am = /\/Annots \[([^\]]*)\]/.exec(h);
-    const rects = [];
-    const refs = am ? am[1].match(/\d+ 0 R/g).map((r) => parseInt(r, 10)) : [];
+    const mb = rectangle(h, 'MediaBox');
+    if (!mb || !h.includes('/Type /Page ')) throw new Error('Invalid page ' + (pi + 1));
+    const refs = references(/\/Annots \[([^\]]*)\]/.exec(h)?.[1] || '');
+    const rects = [], invalid = new Set();
+    if (expected && expected[pi]?.length !== refs.length) res.mismatched++;
     res.perPage.push(refs.length);
-    for (const an of refs) {
+    res.links += refs.length;
+    refs.forEach((an, index) => {
       const a = heads.get(an) || '';
-      if (!/\/Subtype \/Link/.test(a)) continue;
-      res.links++;
-      const rect = nums(/\/Rect \[([^\]]*)\]/.exec(a)[1]);
-      const d = /\/Dest \[(\d+) 0 R \/(\w+)/.exec(a);
-      const g = /\/A << \/S \/GoTo \/D \[(\d+) 0 R \/(\w+)/.exec(a);
-      const dt = d ? pageIndex.get(Number(d[1])) : undefined, gt = g ? pageIndex.get(Number(g[1])) : undefined;
-      let good = true;
-      if (dt === undefined || gt === undefined) { good = false; res.broken.push({ page: pi + 1, annot: an }); }
-      else if (dt !== gt) { good = false; res.mismatched++; }
-      const [x0, y0, x1, y1] = rect, w = x1 - x0, hh = y1 - y0;
-      const side = Math.min(w, hh); res.minSide = Math.min(res.minSide, side);
-      if (side < minHit - 0.01) { good = false; res.tooSmall.push({ page: pi + 1, w: +w.toFixed(1), h: +hh.toFixed(1) }); }
-      if (x0 < mb[0] - 0.01 || y0 < mb[1] - 0.01 || x1 > mb[2] + 0.01 || y1 > mb[3] + 0.01) { good = false; res.outOfPage.push({ page: pi + 1 }); }
-      for (const r of rects) {
-        const ix = Math.min(x1, r[2]) - Math.max(x0, r[0]), iy = Math.min(y1, r[3]) - Math.max(y0, r[1]);
-        if (ix > 0.01 && iy > 0.01) { good = false; res.overlaps.push({ page: pi + 1, a: rect, b: r }); }
+      const rect = rectangle(a, 'Rect');
+      const dest = /\/Dest \[(\d+) 0 R \/(?:Fit|XYZ -?[\d.]+ -?[\d.]+ 0)\]/.exec(a);
+      const target = pageIndex.get(Number(dest?.[1]));
+      if (!a.includes('/Subtype /Link ') || /\/A\s/.test(a) || !rect || target === undefined) {
+        invalid.add(index);
+        res.broken.push({ page: pi + 1, annot: an });
+        return;
       }
-      rects.push(rect);
-      if (good) res.ok++;
-      if (dt !== undefined) res.incoming[dt]++;
+      if (expected && expected[pi]?.[index] !== target) {
+        invalid.add(index);
+        res.mismatched++;
+      }
+      const [x0, y0, x1, y1] = rect, w = x1 - x0, height = y1 - y0;
+      const side = Math.min(w, height);
+      res.minSide = Math.min(res.minSide, side);
+      if (side < minHit - 0.01) {
+        invalid.add(index);
+        res.tooSmall.push({ page: pi + 1, w: +w.toFixed(1), h: +height.toFixed(1) });
+      }
+      if (x0 < mb[0] - 0.01 || y0 < mb[1] - 0.01 || x1 > mb[2] + 0.01 || y1 > mb[3] + 0.01) {
+        invalid.add(index);
+        res.outOfPage.push({ page: pi + 1 });
+      }
+      for (const prev of rects) {
+        const r = prev.rect;
+        const ix = Math.min(x1, r[2]) - Math.max(x0, r[0]), iy = Math.min(y1, r[3]) - Math.max(y0, r[1]);
+        if (ix > 0.01 && iy > 0.01) {
+          invalid.add(index);
+          invalid.add(prev.index);
+          res.overlaps.push({ page: pi + 1, a: rect, b: r });
+        }
+      }
+      rects.push({ rect, index, target });
+    });
+    for (const item of rects) if (!invalid.has(item.index)) {
+      res.ok++;
+      graph[pi].push(item.target);
     }
   });
-  // outlines
+
+  // Each bookmark must resolve to a page. Visit each node only once.
   const om = /\/Outlines (\d+) 0 R/.exec(cat);
   if (om) {
-    const walk = (first) => { let n = first; let guard = 0; while (n && guard++ < 100000) { const h = heads.get(n); res.outlines++; const d = /\/Dest \[(\d+) 0 R/.exec(h); if (!d || !pageIndex.has(Number(d[1]))) res.outlineBroken++; const f = /\/First (\d+) 0 R/.exec(h); if (f) walk(Number(f[1])); const nx = /\/Next (\d+) 0 R/.exec(h); n = nx ? Number(nx[1]) : 0; } };
-    const f = /\/First (\d+) 0 R/.exec(heads.get(Number(om[1])));
-    if (f) walk(Number(f[1]));
+    const first = /\/First (\d+) 0 R/.exec(heads.get(Number(om[1])));
+    const pending = first ? [Number(first[1])] : [];
+    if (!first) res.outlineBroken++;
+    const visited = new Set();
+    while (pending.length) {
+      const id = pending.pop(), head = heads.get(id);
+      if (!head || visited.has(id)) { res.outlineBroken++; continue; }
+      visited.add(id);
+      res.outlines++;
+      const d = /\/Dest \[(\d+) 0 R \/Fit\]/.exec(head);
+      if (!d || !pageIndex.has(Number(d[1]))) res.outlineBroken++;
+      for (const child of head.matchAll(/\/(?:First|Next) (\d+) 0 R/g)) pending.push(Number(child[1]));
+    }
   }
-  res.unreachable = res.incoming.map((c, i) => (c === 0 && i !== 0 ? i + 1 : 0)).filter(Boolean);
-  res.passed = res.broken.length === 0 && res.mismatched === 0 && res.tooSmall.length === 0 && res.overlaps.length === 0 && res.outOfPage.length === 0 && res.outlineBroken === 0 && res.links === res.ok;
-  if (res.minSide === Infinity) res.minSide = 0;
-  res.minSide = Math.round(res.minSide * 100) / 100;
-  delete res.incoming;
+  if (opts.expectedOutlines != null && res.outlines !== opts.expectedOutlines) res.outlineBroken++;
+
+  // An isolated pair of pages can have incoming links but no path from the cover.
+  const seen = new Set([0]);
+  for (const page of seen) for (const target of graph[page]) seen.add(target);
+  res.unreachable = kids.map((_, i) => i).filter(i => !seen.has(i)).map(i => i + 1);
+  res.passed = res.links > 0 && res.links === res.ok && !res.unreachable.length &&
+    !res.mismatched && !res.outlineBroken;
+  res.minSide = Number.isFinite(res.minSide) ? Math.round(res.minSide * 100) / 100 : 0;
   return res;
 }
-function badgeText(a) { return a.ok.toLocaleString('en-US') + '/' + a.links.toLocaleString('en-US') + ' links verified · ' + (a.links - a.ok) + ' broken'; }
+
+function badgeText(a) {
+  const counts = a.ok.toLocaleString('en-US') + '/' + a.links.toLocaleString('en-US') + ' links verified';
+  if (a.passed) return counts + ' · 0 broken';
+  const reasons = [];
+  if (!a.links) reasons.push('no links');
+  if (a.links > a.ok) reasons.push((a.links - a.ok) + ' invalid');
+  if (a.mismatched) reasons.push('page plan mismatch');
+  if (a.outlineBroken) reasons.push('bookmark error');
+  if (a.unreachable.length) reasons.push(a.unreachable.length + ' unreachable pages');
+  return counts + ' · ' + reasons.join(' · ');
+}
 module.exports = { auditPdf, badgeText, parseObjects, latin1 };
 
 };
@@ -2261,7 +2394,8 @@ function pageToSvg(page, opts) {
   }
   if (opts.links !== false) for (const l of page.links) {
     const tid = l.targetId != null ? l.targetId : (typeof l.target === 'number' ? String(l.target) : l.target);
-    parts.push('<rect class="pc-hit" data-target="' + esc(String(tid)) + '" x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" fill="transparent" stroke="none" cursor="pointer"/>');
+    const label = esc('Open ' + (l.targetTitle || tid));
+    parts.push('<rect class="pc-hit" role="link" tabindex="0" aria-label="' + label + '" data-target="' + esc(String(tid)) + '" x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" fill="transparent" stroke="none" cursor="pointer"/>');
   }
   parts.push('</svg>');
   return parts.join('');
@@ -2297,8 +2431,56 @@ async function loadFonts() {
 }
 
 // ---------- persistence ----------
-function save() { try { localStorage.setItem(STORE, JSON.stringify({ settings: state.settings, preset: state.preset, mode: state.mode })); } catch (e) { /* private mode */ } }
-function restore() { try { const v = JSON.parse(localStorage.getItem(STORE) || 'null'); if (v && v.settings) { state.settings = v.settings; state.preset = v.preset; state.mode = v.mode || 'beginner'; return true; } } catch (e) { /* ignore */ } return false; }
+// Keep the existing one-draft format. Only a user edit can write it, never
+// opening the page or finishing an older preview.
+let lastDraft = null, conflictingDraft;
+function draftStatus(message, action) {
+  const status = $('draftStatus'), button = $('retrySave');
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle('invalid', !!action);
+  button.hidden = !action;
+  if (action) button.textContent = action;
+}
+function save(replace = false) {
+  try {
+    const current = localStorage.getItem(STORE);
+    // Detect a changed or unreadable draft before replacing it. A second
+    // change between the warning and the button click needs a fresh choice.
+    if (current !== lastDraft && !(replace && current === conflictingDraft)) {
+      conflictingDraft = current;
+      draftStatus(replace ? 'The stored draft changed again. Review your edits before replacing it.' :
+        'The stored draft differs from this tab. Your edits are only in this tab.', 'Replace stored draft');
+      return;
+    }
+    const value = JSON.stringify({ settings: state.settings, preset: state.preset, mode: state.mode });
+    localStorage.setItem(STORE, value);
+    lastDraft = value;
+    conflictingDraft = undefined;
+    draftStatus('Draft saved in this browser.');
+  } catch (error) {
+    conflictingDraft = undefined;
+    draftStatus('Could not save this draft. Keep this tab open or copy your edits before closing.', 'Retry save');
+  }
+}
+function restore() {
+  try {
+    const value = localStorage.getItem(STORE);
+    if (value === null) return false;
+    const draft = JSON.parse(value);
+    // Restore only planner settings, without carrying unrelated data into a new save.
+    const keys = Object.keys(DEFAULTS).filter(k => Object.hasOwn(draft.settings, k));
+    if (!keys.length || keys.some(k => typeof draft.settings[k] !== typeof DEFAULTS[k])) throw new Error('Invalid settings');
+    state.settings = normalize(Object.fromEntries(keys.map(k => [k, draft.settings[k]])), EDITION);
+    state.preset = PRESETS.some(p => p.id === draft.preset && p.editions.includes(EDITION)) ? draft.preset : null;
+    state.mode = draft.mode === 'pro' ? 'pro' : 'beginner';
+    lastDraft = value;
+    draftStatus('Draft restored from this browser.');
+    return true;
+  } catch (error) {
+    draftStatus('Could not read saved settings. Showing a sample without changing the stored draft.');
+    return false;
+  }
+}
 
 // ---------- presets ----------
 function palDot(p) { const pal = PALETTES[p]; return '<span class="pal-dot" style="background:' + pal.paper + '"><i style="background:' + pal.bg + '"></i><em style="background:' + pal.accent + '"></em></span>'; }
@@ -2309,8 +2491,8 @@ function renderPresets() {
 function applyPreset(id) {
   const p = PRESETS.find((x) => x.id === id); if (!p) return;
   const keep = { title: '', shopName: state.settings ? state.settings.shopName : '', buyerName: state.settings ? state.settings.buyerName : '' };
-  state.settings = Object.assign({}, DEFAULTS, p.s, keep); state.preset = id; state.page = 0;
-  renderPresets(); syncForm(); rebuild();
+  state.settings = normalize({ ...p.s, ...keep }, EDITION); state.preset = id; state.page = 0;
+  save(); renderPresets(); syncForm(); rebuild();
 }
 
 // ---------- Pro form ----------
@@ -2338,7 +2520,7 @@ function syncForm() {
   const pal = PALETTES[s.palette];
   $('swatches').innerHTML = ['bg', 'paper', 'panel', 'soft', 'accent2', 'accent', 'ink'].map((k) => '<span style="background:' + pal[k] + '"></span>').join('');
 }
-function readForm() {
+function readForm(event) {
   const s = Object.assign({}, state.settings);
   s.palette = $('fPalette').value; s.device = $('fDevice').value; s.weekStart = $('fWeekStart').value; s.niche = $('fNiche').value;
   const type = $('fType').value;
@@ -2347,53 +2529,133 @@ function readForm() {
   if (type === 'academic' && Number($('fMonth').value) === 0) s.startMonth = 7;
   s.startYear = Number($('fYear').value); s.daily = $('fDaily').checked; s.holidays = $('fHolidays').checked;
   s.notesPages = Number($('fNotes').value); s.title = $('fTitle').value; s.shopName = $('fShop').value; s.buyerName = $('fBuyer').value;
-  state.settings = s; state.preset = null; renderPresets(); syncForm(); rebuild();
-}
-function setMode(m) {
-  state.mode = m; $('modeBeginner').classList.toggle('on', m === 'beginner'); $('modePro').classList.toggle('on', m === 'pro');
-  $('proPanel').hidden = m !== 'pro';
-  $('modeHint').textContent = m === 'pro' ? 'Pro mode: every option is here. Changes update the preview instantly and are saved in this browser.' : "Beginner mode: pick a preset above, then press Download. That's it.";
+  state.settings = normalize(s, EDITION);
+  if (state.preset !== null) { state.preset = null; renderPresets(); }
   save();
+  // Keep typing and selection intact. Only the PDF work waits for a pause.
+  if (event.type === 'input') {
+    invalidate();
+    editTimer = setTimeout(rebuild, 350);
+  } else {
+    syncForm(); rebuild();
+  }
+}
+function setMode(m, persist = true) {
+  state.mode = m; $('modeBeginner').classList.toggle('on', m === 'beginner'); $('modePro').classList.toggle('on', m === 'pro');
+  $('modeBeginner').setAttribute('aria-pressed', String(m === 'beginner'));
+  $('modePro').setAttribute('aria-pressed', String(m === 'pro'));
+  $('proPanel').hidden = m !== 'pro';
+  $('editTitle').hidden = m === 'pro' || !$('fTitle').hasAttribute('aria-invalid');
+  $('modeHint').textContent = m === 'pro' ? 'The preview updates when you pause typing. Check the draft status before closing this tab.' : 'Choose a preset, then press Download. A preset resets the settings and clears your custom title.';
+  if (persist) save();
 }
 
 // ---------- build + preview ----------
-let rebuildTimer = 0;
-function rebuild() {
-  const my = ++gen;
+let rebuildTimer = 0, editTimer = 0;
+function invalidate() {
+  clearTimeout(rebuildTimer);
+  clearTimeout(editTimer);
+  gen++;
   pdf = null; audit = null;
   $('downloadBtn').disabled = true; $('reportBtn').disabled = true;
+  $('stats').textContent = '';
   setBadge('pending', 'Checking every link…');
-  const keepKind = model && model.plan[state.page] ? model.plan[state.page].kind : null;
-  model = buildPlanner(state.settings, FONTS, { edition: EDITION });
-  state.settings = model.settings;
-  if (keepKind) { const i = model.plan.findIndex((p) => p.kind === keepKind); state.page = i >= 0 ? i : 0; }
-  state.page = Math.min(state.page, model.plan.length - 1);
-  $('stageDevice').classList.toggle('portrait', DEVICES[state.settings.device].h > DEVICES[state.settings.device].w);
-  renderJumps(); showPage(state.page); save();
-  if (EDITION === 'free') renderMarketing();
-  clearTimeout(rebuildTimer);
+}
+function auditFailed(error) {
+  if (error.field === 'fTitle') {
+    $('fTitle').setAttribute('aria-invalid', 'true');
+    $('editTitle').hidden = state.mode === 'pro';
+    $('titleHelp').classList.add('invalid');
+    $('titleHelp').textContent = error.message;
+    $('preview').textContent = '';
+    $('dateJump').hidden = true;
+    $('pageInfo').textContent = 'Update the cover title to continue.';
+    $('prevPage').disabled = $('nextPage').disabled = true;
+    $('jumps').textContent = '';
+  }
+  setBadge('fail', 'Could not verify this planner. ' + error.message);
+}
+function rebuild() {
+  invalidate();
+  const my = gen;
+  const keep = model?.plan[state.page];
+  try {
+    model = buildPlanner(state.settings, FONTS, { edition: EDITION });
+    $('fTitle').removeAttribute('aria-invalid');
+    $('editTitle').hidden = true;
+    $('titleHelp').classList.remove('invalid');
+    $('titleHelp').textContent = 'Use Latin letters supported by the PDF fonts.';
+    if (keep) {
+      const exact = model.plan.findIndex((p) => p.id === keep.id);
+      // Week ids depend on the first weekday. Preserve the selected date
+      // when toggling weekly mode and the first weekday together.
+      const anchor = keep.kind === 'day' ? keep.id.slice(4) : $('jumpDate').value;
+      const day = model.cal.days.find(d => d.id === 'day-' + anchor);
+      const fallback = (keep.kind === 'day' || keep.kind === 'week') && day ? day.weekId : null;
+      state.page = exact >= 0 ? exact : Math.max(0, model.plan.findIndex((p) =>
+        fallback ? p.id === fallback : p.kind === keep.kind));
+    }
+    state.page = Math.min(state.page, model.plan.length - 1);
+    $('stageDevice').classList.toggle('portrait', DEVICES[state.settings.device].h > DEVICES[state.settings.device].w);
+    renderJumps(); showPage(state.page);
+    if (EDITION === 'free') renderMarketing();
+  } catch (error) {
+    auditFailed(error);
+    return;
+  }
   rebuildTimer = setTimeout(async () => {
-    const bytes = await model.doc.save();
-    if (my !== gen) return;
-    const a = auditPdf(bytes);
-    if (my !== gen) return;
-    pdf = bytes; audit = a;
-    setBadge(a.passed ? 'ok' : 'fail', badgeText(a));
-    $('stats').textContent = a.pages + ' pages · ' + (bytes.length / 1048576).toFixed(2) + ' MB · ' + a.outlines + ' bookmarks · smallest tap area ' + Math.round(a.minSide) + ' pt';
-    $('downloadBtn').disabled = !a.passed; $('reportBtn').disabled = false;
-    const chip = $('heroChip'); if (chip) chip.textContent = badgeText(a);
+    try {
+      const ids = new Map(model.plan.map((p, i) => [p.id, i]));
+      const expectedTargets = model.doc.pages.map((p) => p.links.map((link) => ids.get(link.targetId)));
+      const bytes = await model.doc.save();
+      if (my !== gen) return;
+      const a = auditPdf(bytes, { expectedTargets, expectedOutlines: model.plan.length });
+      pdf = bytes; audit = a;
+      setBadge(a.passed ? 'ok' : 'fail', badgeText(a));
+      $('stats').textContent = a.pages + ' pages · ' + (bytes.length / 1048576).toFixed(2) + ' MB · ' + a.outlines + ' bookmarks · smallest tap area ' + Math.round(a.minSide) + ' pt';
+      $('downloadBtn').disabled = !a.passed; $('reportBtn').disabled = false;
+    } catch (error) {
+      if (my === gen) auditFailed(error);
+    }
   }, 60);
 }
-function setBadge(st, txt) { const b = $('auditBadge'); b.dataset.state = st; b.textContent = txt; }
+function setBadge(st, txt) {
+  const b = $('auditBadge');
+  b.dataset.state = st;
+  b.textContent = txt;
+  const chip = $('heroChip');
+  if (chip) chip.textContent = txt;
+}
 const JUMPS = [['cover', 'Cover'], ['year', 'Year'], ['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['tracker', 'Trackers'], ['notes', 'Notes']];
 function renderJumps() {
   $('jumps').innerHTML = JUMPS.filter(([k]) => model.plan.some((p) => p.kind === k)).map(([k, l]) => '<button type="button" class="jump" data-jump="' + k + '">' + l + '</button>').join('');
 }
+function syncDate(item) {
+  const dates = model.cal.days;
+  $('dateJump').hidden = !model.cal.dated || !dates.length;
+  if ($('dateJump').hidden) return;
+  const control = $('jumpDate');
+  control.min = dates[0].id.slice(4);
+  control.max = dates[dates.length - 1].id.slice(4);
+  if (!control.value || !control.validity.valid) control.value = control.min;
+  if (item.kind === 'day') control.value = item.id.slice(4);
+  if (item.kind === 'week') {
+    if (!dates.some(d => d.weekId === item.id && d.id === 'day-' + control.value)) {
+      control.value = dates.find(d => d.weekId === item.id).id.slice(4);
+    }
+  }
+  $('jumpToDate').textContent = model.settings.daily ? 'Open day' : 'Open week';
+}
+
 function showPage(i) {
+  if (!model || $('fTitle').hasAttribute('aria-invalid')) return;
   state.page = Math.max(0, Math.min(model.plan.length - 1, i));
   const page = model.doc.pages[state.page];
   $('preview').innerHTML = pageToSvg(page);
   const item = model.plan[state.page];
+  $('prevPage').disabled = state.page === 0;
+  $('nextPage').disabled = state.page === model.plan.length - 1;
+  syncDate(item);
   $('pageInfo').textContent = 'Page ' + (state.page + 1) + ' of ' + model.plan.length + ' · ' + item.title;
   for (const b of document.querySelectorAll('.jump')) b.classList.toggle('on', b.dataset.jump === item.kind);
 }
@@ -2406,8 +2668,8 @@ function renderMarketing() {
   if (key === marketingKey) return; marketingKey = key;
   const first = (k) => model.doc.pages[model.plan.findIndex((p) => p.kind === k)];
   const hero = $('heroShot'); if (hero) hero.innerHTML = pageToSvg(first('month'), { links: false });
-  const items = [['cover', 'Editorial cover', 'Your title, year and shop name.'], ['year', 'Year at a glance', '12 mini calendars + annual goals.'], ['month', 'Monthly spreads', 'Every date opens its daily page.'], ['week', 'Weekly spreads', 'Focus, habits and a weekly review.'], ['day', 'Daily pages', 'Schedule 6 am–10 pm, top 3, to-dos.'], ['tracker', 'Niche trackers', 'Real tracker pages for each niche.']];
-  const g = $('insideGrid'); if (g) g.innerHTML = items.map(([k, t, d]) => '<div class="inside-card"><div class="thumb">' + pageToSvg(first(k), { links: false }) + '</div><h3>' + t + '</h3><p>' + d + '</p></div>').join('');
+  const items = [['cover', 'Editorial cover', 'Your title, year and shop name.'], ['year', 'Year at a glance', '12 mini calendars + annual goals.'], ['month', 'Monthly spreads', state.settings.daily ? 'Each date opens its daily page.' : 'Each date opens its week.'], ['week', 'Weekly spreads', 'Focus, habits and a weekly review.'], ['day', 'Daily pages', 'Schedule 6 am–10 pm, top 3, to-dos.'], ['tracker', 'Niche trackers', 'Real tracker pages for each niche.']];
+  const g = $('insideGrid'); if (g) g.innerHTML = items.filter(([k]) => first(k)).map(([k, t, d]) => '<div class="inside-card"><div class="thumb">' + pageToSvg(first(k), { links: false }) + '</div><h3>' + t + '</h3><p>' + d + '</p></div>').join('');
 }
 
 // ---------- downloads ----------
@@ -2418,9 +2680,9 @@ function download(bytes, name, type) {
 }
 function auditReport() {
   const a = audit, s = state.settings;
-  return ['PlannerCrate link audit report', '', 'File: ' + fileName(s), 'Pages: ' + a.pages, 'Links checked: ' + a.links, 'Links OK: ' + a.ok, 'Broken links: ' + a.broken.length, 'Links whose /Dest and /A GoTo disagree: ' + a.mismatched,
+  return ['PlannerCrate link audit report', '', 'File: ' + fileName(s), 'Pages: ' + a.pages, 'Links checked: ' + a.links, 'Links OK: ' + a.ok, 'Broken links: ' + a.broken.length, 'Page plan mismatches: ' + a.mismatched,
     'Tap areas smaller than 40 pt: ' + a.tooSmall.length, 'Overlapping tap areas: ' + a.overlaps.length, 'Links outside the page: ' + a.outOfPage.length, 'Smallest tap area (short side): ' + a.minSide.toFixed(1) + ' pt',
-    'Bookmarks: ' + a.outlines + ' (broken: ' + a.outlineBroken + ')', 'Pages nobody links to: ' + (a.unreachable.length ? a.unreachable.join(', ') : 'none'), '', 'Result: ' + (a.passed ? 'PASS' : 'FAIL'), ''].join('\r\n');
+    'Bookmarks: ' + a.outlines + ' (broken: ' + a.outlineBroken + ')', 'Pages unreachable from the cover: ' + (a.unreachable.length ? a.unreachable.join(', ') : 'none'), '', 'Result: ' + (a.passed ? 'PASS' : 'FAIL'), ''].join('\r\n');
 }
 
 // ---------- Studio: Etsy listing images ----------
@@ -2475,8 +2737,26 @@ function bind() {
   $('presets').addEventListener('click', (e) => { const b = e.target.closest('[data-preset]'); if (b) applyPreset(b.dataset.preset); });
   $('modeBeginner').addEventListener('click', () => setMode('beginner'));
   $('modePro').addEventListener('click', () => setMode('pro'));
+  $('retrySave').addEventListener('click', () => save(conflictingDraft !== undefined));
+  $('editTitle').addEventListener('click', () => { setMode('pro'); $('fTitle').focus(); });
   for (const id of ['fPalette', 'fDevice', 'fWeekStart', 'fNiche', 'fType', 'fYear', 'fMonth', 'fDaily', 'fHolidays', 'fNotes']) $(id).addEventListener('change', readForm);
-  let t = 0; for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', () => { clearTimeout(t); t = setTimeout(readForm, 350); });
+  for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', readForm);
+  $('dateJump').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!model || !model.cal.dated) return;
+    const day = model.cal.days.find(d => d.id === 'day-' + $('jumpDate').value);
+    if (!day) return;
+    goTarget(model.settings.daily ? day.id : day.weekId);
+    $('pageInfo').focus({ preventScroll: true });
+  });
+  $('preview').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const hit = e.target.closest('.pc-hit');
+    if (!hit) return;
+    e.preventDefault();
+    goTarget(hit.dataset.target);
+    $('pageInfo').focus({ preventScroll: true });
+  });
   $('preview').addEventListener('click', (e) => { const h = e.target.closest('.pc-hit'); if (h) goTarget(h.dataset.target); });
   $('jumps').addEventListener('click', (e) => { const b = e.target.closest('[data-jump]'); if (b) { const i = model.plan.findIndex((p) => p.kind === b.dataset.jump); if (i >= 0) showPage(i); } });
   $('prevPage').addEventListener('click', () => showPage(state.page - 1));
@@ -2503,7 +2783,7 @@ function bind() {
   buildForm(); bind();
   if (!restore()) { const first = PRESETS.find((p) => p.editions.includes(EDITION)); state.settings = Object.assign({}, DEFAULTS, first.s); state.preset = first.id; }
   state.settings = normalize(state.settings, EDITION);
-  renderPresets(); syncForm(); setMode(state.mode); rebuild();
+  renderPresets(); syncForm(); setMode(state.mode, false); rebuild();
   document.documentElement.dataset.ready = '1';
 })().catch((e) => { console.error(e); setBadge('fail', 'Something went wrong: ' + e.message); });
 

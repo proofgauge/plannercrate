@@ -48,7 +48,90 @@ Standard and Studio are sold on the [PlannerCrate website](https://proofgauge.gi
 
 ## What is in this repository
 
-Only the public website and free version: `index.html` (one self-contained file with the fonts built in), this README, the license and a screenshot. The paid editions are not published here.
+The public website and free version live in `index.html`, one self-contained file with the fonts built in. This repository includes the README, license, screenshot and development tests. The paid editions are not published here.
+
+## Weekly planning and navigation
+
+Choose **Pro** in the free app to see the settings. Clear **Daily pages** to
+open a date's week instead of a separate daily page. The January 2027 sample
+keeps the same date range. With six notes pages, a Monday start produces 21
+pages for weekly planning or 52 with daily pages. Sunday adds a sixth week.
+Changing the title or palette keeps your place in the preview. If you turn off
+daily pages while viewing a date, you move to its week. Use Tab and Enter to
+follow preview links from a keyboard.
+
+The app waits for the latest edit to finish before enabling download.
+Each PDF link uses one direct internal destination. The audit compares
+destinations and counts with the preview's page plan, checks tap areas, and
+follows links from the cover. An isolated pair of pages can each have an
+incoming link while neither is reachable from the cover. Earlier versions
+reported a four-page example with two such pairs as **4/4 links verified**.
+The check now flags pages 3 and 4 and blocks the download.
+
+Use **Find date** to open an existing day or its week. The field accepts
+the dates in the current planner. For example, January 31 in the 2027 sample
+falls in Week 5 with Monday starts and Week 6 with Sunday starts. Changing
+the first weekday keeps that date selected. The date field is part of the
+browser preview. PDF readers use the links in the planner.
+
+### Checking a cover title
+
+The cover and its repeated uppercase header use different embedded fonts.
+The app now checks both before enabling download. A composed accent and
+its decomposed equivalent print alike. Previously, typing `Cafe` followed
+by a combining acute accent could print `Cafe?` even after every link passed.
+If a character cannot be printed, the app identifies it and pauses export
+until the title is edited. The PDF uses WinAnsi and cannot represent every
+writing system. Long titles wrap to two lines. A running header can be
+shortened to leave space for navigation.
+
+### Saving and recovering a draft
+
+PlannerCrate keeps one draft per edition in this browser's local storage.
+It saves planner settings, the selected preset and the interface mode.
+Typing saves the text immediately, including a title that still needs
+correction. The preview waits 350 ms after a text edit. Download stays
+disabled until the updated PDF passes its checks. Extra spaces and combining
+accents are normalized for print while the draft keeps the typed title.
+
+To try this in the free sample, choose **Pro**, type `Study 日本` as the cover
+title, change the palette and reload. Previously both changes could disappear.
+With storage available, both return. If you switched to Beginner, choose
+**Edit cover title** to return to the field. Enter `Study Plan` and wait for
+the link audit before downloading. Choosing a preset resets the settings and
+clears a custom title.
+
+Check the draft status before leaving. If saving fails, keep the tab open,
+copy important changes and use **Retry save** when storage is available.
+A damaged draft or a change detected from another tab requires an explicit
+**Replace stored draft** before overwriting it. There is no version history
+or synchronization between devices. Use one tab at a time. Private browsing,
+clearing site data or moving a local HTML file can make the draft unavailable.
+
+## Running the offline checks
+
+- Run `node --test tests/drafts.test.cjs` with Node.js 20 or later. It runs
+  the embedded app with simulated controls, storage failures and a controlled
+  clock. The generated PDF and the link audit use the built-in implementations.
+- Run `node --test tests/navigation.test.cjs` with Node.js 20 or later.
+  The suite uses synthetic pages to check navigation, overlaps, missing links,
+  bookmarks and calendar boundaries.
+- Run `python tests/offline-navigation.py` with Python Playwright, Chromium
+  and pypdf installed. Set `CHROMIUM` to the executable path if needed.
+  The test opens the free app in memory with networking disabled. It checks
+  keyboard navigation, edits and all four January sample combinations. An
+  independent PDF reader checks every link and bookmark and compares all
+  31 monthly date destinations against Python's calendar.
+
+- Run `python tests/offline-cover.py` with the same browser dependencies.
+  This compares the PDF and preview for an accented title and a wide
+  40-character title, rejects unsupported text, and exercises weekly
+  and daily date jumps with both calendar starts. It also reloads the page twice
+  in a disposable context to check draft recovery. Playwright serves the
+  HTML from memory on an isolated test origin and blocks other requests.
+
+The built-in checker reads the PDF structure emitted by PlannerCrate.
+Import behavior and gesture handling depend on the destination app.
 
 ## How this was built (Grok Bot scope)
 
