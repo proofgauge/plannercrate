@@ -74,22 +74,84 @@ def check_dates(page):
     assert date.input_value() == "2027-01-01"
 
 
+DRAFT_URL = "https://planner.test/index.html"
+
+
+def check_draft(page, html):
+    # Supply an isolated origin for localStorage across reloads. Fulfill
+    # the three document requests from memory and abort other requests.
+    served = []
+
+    def document(route):
+        request = route.request
+        if request.url != DRAFT_URL or not request.is_navigation_request():
+            route.abort()
+            return
+        served.append(request.url)
+        route.fulfill(body=html, content_type="text/html; charset=utf-8")
+
+    # Firefox and WebKit stop offline navigations before Playwright
+    # gets its route callback. Intercept the entire disposable context
+    # first. No request is forwarded to the network.
+    page.context.route("**/*", document)
+    if page.context.browser.browser_type.name in {"firefox", "webkit"}:
+        page.context.set_offline(False)
+    page.goto(DRAFT_URL, wait_until="domcontentloaded")
+    ready(page)
+    page.click("#modePro")
+    title = page.locator("#fTitle")
+    snapshot = title.evaluate("""field => {
+        field.value = "Quick edit";
+        field.dispatchEvent(new Event("input", {bubbles: true}));
+        return JSON.parse(localStorage.getItem("plannercrate:v1:free"));
+    }""")
+    assert snapshot["settings"]["title"] == "Quick edit"
+    page.reload(wait_until="domcontentloaded")
+    ready(page)
+    assert title.input_value() == "Quick edit"
+
+    title.fill("Study 日本")
+    page.locator("#fTitle[aria-invalid=true]").wait_for()
+    page.select_option("#fPalette", "sage-linen")
+    page.click("#modeBeginner")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#editTitle").wait_for()
+    assert title.is_hidden() and page.locator("#downloadBtn").is_disabled()
+    page.click("#editTitle")
+    assert title.evaluate("field => field === document.activeElement")
+    assert title.input_value() == "Study 日本"
+    assert page.input_value("#fPalette") == "sage-linen"
+    title.fill("Fresh start")
+    assert "Fresh start" in cover(page)
+    page.context.set_offline(True)
+    assert served == [DRAFT_URL] * 3
+
+
 def main():
-    html = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    path = Path(__file__).resolve().parents[1] / "index.html"
+    html = path.read_text(encoding="utf-8")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"))
-        page = browser.new_page(offline=True, accept_downloads=True)
+        page = browser.new_page(offline=True, service_workers="block", accept_downloads=True)
         errors, requests = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("request", lambda r: requests.append(r.url) if r.url.startswith("http") else None)
+        def audit(request):
+            if request.url.startswith("http") and not (
+                request.url == DRAFT_URL and request.is_navigation_request()
+            ):
+                requests.append(request.url)
+
+        page.on("request", audit)
         page.set_content(html)
         ready(page)
         page.click("#modePro")
         check_titles(page)
         check_dates(page)
+        assert not requests
+        check_draft(page, html)
         assert not errors and not requests
         browser.close()
-        print("Title validation, PDF text, date boundaries and weekly jumps passed offline")
+        print("Title validation, PDF text, date jumps and draft recovery passed offline")
 
 
 if __name__ == "__main__":

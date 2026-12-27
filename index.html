@@ -63,6 +63,7 @@ html:not([data-edition=studio]) .studio-only,html:not([data-edition=studio]) .st
 .seg.on{background:var(--paper);color:var(--ink);box-shadow:0 4px 12px -6px rgba(0,0,0,.25)}
 .hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
 .pro{display:grid;gap:12px;margin-top:14px}
+.pro[hidden]{display:none}
 .pro label{display:grid;gap:5px;font-size:12.5px;font-weight:500;color:var(--muted)}
 .pro select,.pro input[type=text]{min-height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:400 14px Poppins,sans-serif;color:var(--ink);background:#fff}
 .pro select:focus,.pro input:focus{outline:2px solid rgba(181,100,74,.35);border-color:var(--accent)}
@@ -81,7 +82,9 @@ select:disabled{opacity:.55}
 .date-jump[hidden]{display:none}
 .date-jump input{font:inherit;max-width:100%;min-height:38px;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:5px 10px}
 .title-help{font-size:12px;color:var(--muted)}
-.title-help.invalid{color:#a12321}
+.title-help.invalid,#draftStatus.invalid{color:#a12321}
+#retrySave,#editTitle{margin-top:6px}
+#retrySave[hidden],#editTitle[hidden]{display:none}
 #fTitle[aria-invalid=true]{border-color:#a12321}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .jumps{display:flex;gap:6px;flex-wrap:wrap}
@@ -184,6 +187,9 @@ select:disabled{opacity:.55}
         <button id="modeBeginner" class="seg on" type="button">Beginner</button><button id="modePro" class="seg" type="button">Pro</button>
       </div>
       <p class="hint" id="modeHint">Beginner mode: pick a preset above, then press Download. That's it.</p>
+      <p class="hint" id="draftStatus" role="status" aria-live="polite"></p>
+      <button id="retrySave" type="button" class="btn btn-ghost btn-sm" aria-describedby="draftStatus" hidden>Retry save</button>
+      <button id="editTitle" type="button" class="btn btn-ghost btn-sm" hidden>Edit cover title</button>
       <div id="proPanel" class="pro" hidden>
         <label>Color palette <span class="tip" tabindex="0" data-tip="The colors of the paper, tabs and accents.">?</span><select id="fPalette"></select></label>
         <div id="swatches" class="swatches" aria-hidden="true"></div>
@@ -2425,8 +2431,56 @@ async function loadFonts() {
 }
 
 // ---------- persistence ----------
-function save() { try { localStorage.setItem(STORE, JSON.stringify({ settings: state.settings, preset: state.preset, mode: state.mode })); } catch (e) { /* private mode */ } }
-function restore() { try { const v = JSON.parse(localStorage.getItem(STORE) || 'null'); if (v && v.settings) { state.settings = v.settings; state.preset = v.preset; state.mode = v.mode || 'beginner'; return true; } } catch (e) { /* ignore */ } return false; }
+// Keep the existing one-draft format. Only a user edit can write it, never
+// opening the page or finishing an older preview.
+let lastDraft = null, conflictingDraft;
+function draftStatus(message, action) {
+  const status = $('draftStatus'), button = $('retrySave');
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle('invalid', !!action);
+  button.hidden = !action;
+  if (action) button.textContent = action;
+}
+function save(replace = false) {
+  try {
+    const current = localStorage.getItem(STORE);
+    // Detect a changed or unreadable draft before replacing it. A second
+    // change between the warning and the button click needs a fresh choice.
+    if (current !== lastDraft && !(replace && current === conflictingDraft)) {
+      conflictingDraft = current;
+      draftStatus(replace ? 'The stored draft changed again. Review your edits before replacing it.' :
+        'The stored draft differs from this tab. Your edits are only in this tab.', 'Replace stored draft');
+      return;
+    }
+    const value = JSON.stringify({ settings: state.settings, preset: state.preset, mode: state.mode });
+    localStorage.setItem(STORE, value);
+    lastDraft = value;
+    conflictingDraft = undefined;
+    draftStatus('Draft saved in this browser.');
+  } catch (error) {
+    conflictingDraft = undefined;
+    draftStatus('Could not save this draft. Keep this tab open or copy your edits before closing.', 'Retry save');
+  }
+}
+function restore() {
+  try {
+    const value = localStorage.getItem(STORE);
+    if (value === null) return false;
+    const draft = JSON.parse(value);
+    // Restore only planner settings, without carrying unrelated data into a new save.
+    const keys = Object.keys(DEFAULTS).filter(k => Object.hasOwn(draft.settings, k));
+    if (!keys.length || keys.some(k => typeof draft.settings[k] !== typeof DEFAULTS[k])) throw new Error('Invalid settings');
+    state.settings = normalize(Object.fromEntries(keys.map(k => [k, draft.settings[k]])), EDITION);
+    state.preset = PRESETS.some(p => p.id === draft.preset && p.editions.includes(EDITION)) ? draft.preset : null;
+    state.mode = draft.mode === 'pro' ? 'pro' : 'beginner';
+    lastDraft = value;
+    draftStatus('Draft restored from this browser.');
+    return true;
+  } catch (error) {
+    draftStatus('Could not read saved settings. Showing a sample without changing the stored draft.');
+    return false;
+  }
+}
 
 // ---------- presets ----------
 function palDot(p) { const pal = PALETTES[p]; return '<span class="pal-dot" style="background:' + pal.paper + '"><i style="background:' + pal.bg + '"></i><em style="background:' + pal.accent + '"></em></span>'; }
@@ -2437,8 +2491,8 @@ function renderPresets() {
 function applyPreset(id) {
   const p = PRESETS.find((x) => x.id === id); if (!p) return;
   const keep = { title: '', shopName: state.settings ? state.settings.shopName : '', buyerName: state.settings ? state.settings.buyerName : '' };
-  state.settings = Object.assign({}, DEFAULTS, p.s, keep); state.preset = id; state.page = 0;
-  renderPresets(); syncForm(); rebuild();
+  state.settings = normalize({ ...p.s, ...keep }, EDITION); state.preset = id; state.page = 0;
+  save(); renderPresets(); syncForm(); rebuild();
 }
 
 // ---------- Pro form ----------
@@ -2466,7 +2520,7 @@ function syncForm() {
   const pal = PALETTES[s.palette];
   $('swatches').innerHTML = ['bg', 'paper', 'panel', 'soft', 'accent2', 'accent', 'ink'].map((k) => '<span style="background:' + pal[k] + '"></span>').join('');
 }
-function readForm() {
+function readForm(event) {
   const s = Object.assign({}, state.settings);
   s.palette = $('fPalette').value; s.device = $('fDevice').value; s.weekStart = $('fWeekStart').value; s.niche = $('fNiche').value;
   const type = $('fType').value;
@@ -2475,13 +2529,25 @@ function readForm() {
   if (type === 'academic' && Number($('fMonth').value) === 0) s.startMonth = 7;
   s.startYear = Number($('fYear').value); s.daily = $('fDaily').checked; s.holidays = $('fHolidays').checked;
   s.notesPages = Number($('fNotes').value); s.title = $('fTitle').value; s.shopName = $('fShop').value; s.buyerName = $('fBuyer').value;
-  state.settings = s; state.preset = null; renderPresets(); syncForm(); rebuild();
-}
-function setMode(m) {
-  state.mode = m; $('modeBeginner').classList.toggle('on', m === 'beginner'); $('modePro').classList.toggle('on', m === 'pro');
-  $('proPanel').hidden = m !== 'pro';
-  $('modeHint').textContent = m === 'pro' ? 'Pro mode: every option is here. Changes update the preview instantly and are saved in this browser.' : "Beginner mode: pick a preset above, then press Download. That's it.";
+  state.settings = normalize(s, EDITION);
+  if (state.preset !== null) { state.preset = null; renderPresets(); }
   save();
+  // Keep typing and selection intact. Only the PDF work waits for a pause.
+  if (event.type === 'input') {
+    invalidate();
+    editTimer = setTimeout(rebuild, 350);
+  } else {
+    syncForm(); rebuild();
+  }
+}
+function setMode(m, persist = true) {
+  state.mode = m; $('modeBeginner').classList.toggle('on', m === 'beginner'); $('modePro').classList.toggle('on', m === 'pro');
+  $('modeBeginner').setAttribute('aria-pressed', String(m === 'beginner'));
+  $('modePro').setAttribute('aria-pressed', String(m === 'pro'));
+  $('proPanel').hidden = m !== 'pro';
+  $('editTitle').hidden = m === 'pro' || !$('fTitle').hasAttribute('aria-invalid');
+  $('modeHint').textContent = m === 'pro' ? 'The preview updates when you pause typing. Check the draft status before closing this tab.' : 'Choose a preset, then press Download. A preset resets the settings and clears your custom title.';
+  if (persist) save();
 }
 
 // ---------- build + preview ----------
@@ -2498,6 +2564,7 @@ function invalidate() {
 function auditFailed(error) {
   if (error.field === 'fTitle') {
     $('fTitle').setAttribute('aria-invalid', 'true');
+    $('editTitle').hidden = state.mode === 'pro';
     $('titleHelp').classList.add('invalid');
     $('titleHelp').textContent = error.message;
     $('preview').textContent = '';
@@ -2515,9 +2582,9 @@ function rebuild() {
   try {
     model = buildPlanner(state.settings, FONTS, { edition: EDITION });
     $('fTitle').removeAttribute('aria-invalid');
+    $('editTitle').hidden = true;
     $('titleHelp').classList.remove('invalid');
     $('titleHelp').textContent = 'Use Latin letters supported by the PDF fonts.';
-    state.settings = model.settings;
     if (keep) {
       const exact = model.plan.findIndex((p) => p.id === keep.id);
       // Week ids depend on the first weekday. Preserve the selected date
@@ -2530,7 +2597,7 @@ function rebuild() {
     }
     state.page = Math.min(state.page, model.plan.length - 1);
     $('stageDevice').classList.toggle('portrait', DEVICES[state.settings.device].h > DEVICES[state.settings.device].w);
-    renderJumps(); showPage(state.page); save();
+    renderJumps(); showPage(state.page);
     if (EDITION === 'free') renderMarketing();
   } catch (error) {
     auditFailed(error);
@@ -2670,11 +2737,10 @@ function bind() {
   $('presets').addEventListener('click', (e) => { const b = e.target.closest('[data-preset]'); if (b) applyPreset(b.dataset.preset); });
   $('modeBeginner').addEventListener('click', () => setMode('beginner'));
   $('modePro').addEventListener('click', () => setMode('pro'));
+  $('retrySave').addEventListener('click', () => save(conflictingDraft !== undefined));
+  $('editTitle').addEventListener('click', () => { setMode('pro'); $('fTitle').focus(); });
   for (const id of ['fPalette', 'fDevice', 'fWeekStart', 'fNiche', 'fType', 'fYear', 'fMonth', 'fDaily', 'fHolidays', 'fNotes']) $(id).addEventListener('change', readForm);
-  for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', () => {
-    invalidate();
-    editTimer = setTimeout(readForm, 350);
-  });
+  for (const id of ['fTitle', 'fShop', 'fBuyer']) $(id).addEventListener('input', readForm);
   $('dateJump').addEventListener('submit', (e) => {
     e.preventDefault();
     if (!model || !model.cal.dated) return;
@@ -2717,7 +2783,7 @@ function bind() {
   buildForm(); bind();
   if (!restore()) { const first = PRESETS.find((p) => p.editions.includes(EDITION)); state.settings = Object.assign({}, DEFAULTS, first.s); state.preset = first.id; }
   state.settings = normalize(state.settings, EDITION);
-  renderPresets(); syncForm(); setMode(state.mode); rebuild();
+  renderPresets(); syncForm(); setMode(state.mode, false); rebuild();
   document.documentElement.dataset.ready = '1';
 })().catch((e) => { console.error(e); setBadge('fail', 'Something went wrong: ' + e.message); });
 

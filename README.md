@@ -85,8 +85,34 @@ until the title is edited. The PDF uses WinAnsi and cannot represent every
 writing system. Long titles wrap to two lines. A running header can be
 shortened to leave space for navigation.
 
+### Saving and recovering a draft
+
+PlannerCrate keeps one draft per edition in this browser's local storage.
+It saves planner settings, the selected preset and the interface mode.
+Typing saves the text immediately, including a title that still needs
+correction. The preview waits 350 ms after a text edit. Download stays
+disabled until the updated PDF passes its checks. Extra spaces and combining
+accents are normalized for print while the draft keeps the typed title.
+
+To try this in the free sample, choose **Pro**, type `Study 日本` as the cover
+title, change the palette and reload. Previously both changes could disappear.
+With storage available, both return. If you switched to Beginner, choose
+**Edit cover title** to return to the field. Enter `Study Plan` and wait for
+the link audit before downloading. Choosing a preset resets the settings and
+clears a custom title.
+
+Check the draft status before leaving. If saving fails, keep the tab open,
+copy important changes and use **Retry save** when storage is available.
+A damaged draft or a change detected from another tab requires an explicit
+**Replace stored draft** before overwriting it. There is no version history
+or synchronization between devices. Use one tab at a time. Private browsing,
+clearing site data or moving a local HTML file can make the draft unavailable.
+
 ## Running the offline checks
 
+- Run `node --test tests/drafts.test.cjs` with Node.js 20 or later. It runs
+  the embedded app with simulated controls, storage failures and a controlled
+  clock. The generated PDF and the link audit use the built-in implementations.
 - Run `node --test tests/navigation.test.cjs` with Node.js 20 or later.
   The suite uses synthetic pages to check navigation, overlaps, missing links,
   bookmarks and calendar boundaries.
@@ -100,7 +126,9 @@ shortened to leave space for navigation.
 - Run `python tests/offline-cover.py` with the same browser dependencies.
   This compares the PDF and preview for an accented title and a wide
   40-character title, rejects unsupported text, and exercises weekly
-  and daily date jumps with both calendar starts.
+  and daily date jumps with both calendar starts. It also reloads the page twice
+  in a disposable context to check draft recovery. Playwright serves the
+  HTML from memory on an isolated test origin and blocks other requests.
 
 The built-in checker reads the PDF structure emitted by PlannerCrate.
 Import behavior and gesture handling depend on the destination app.
